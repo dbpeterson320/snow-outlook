@@ -1,0 +1,924 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#10243A">
+<meta name="description" content="Snow totals for the next 24 hours, 3 days and 7 days at the places you ride and ski.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Snow Outlook">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Snow Outlook</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --snow:#F2F5F9;        /* page */
+  --drift:#FFFFFF;       /* raised surface */
+  --shadow:#D5DEEA;      /* rules, empty bars */
+  --ink:#10243A;         /* text */
+  --slate:#51667D;       /* secondary text */
+  --flake:#2F6DB5;       /* snowfall */
+  --flake-soft:#9DBDE2;  /* low-confidence snowfall */
+  --blaze:#E8590C;       /* trail-marker orange: alerts, biggest day */
+  --band:#10243A;        /* the dusk band behind the snow stake */
+  --band-ink:#F2F5F9;
+  --band-muted:#A9BBD0;
+  --band-rule:rgba(255,255,255,.17);
+  --condensed:"Barlow Condensed","Roboto Condensed","Arial Narrow","Helvetica Neue",Arial,sans-serif;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --snow:#0E1B2B; --drift:#16283C; --shadow:#27405A; --ink:#EAF0F7; --slate:#9DB0C6;
+    --flake:#7FB2EA; --flake-soft:#41648F; --blaze:#FF8A3D; --band:#081320;
+  }
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--snow);color:var(--ink);font:400 1rem/1.45 "Barlow","Helvetica Neue",Arial,sans-serif}
+h1,h2,h3{font-family:var(--condensed);font-weight:600;margin:0}
+p{margin:0}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+a{color:inherit}
+:focus-visible{outline:3px solid var(--blaze);outline-offset:2px}
+[hidden]{display:none !important}
+.wrap{max-width:44rem;margin:0 auto;padding:0 1.1rem}
+
+/* ---------- dusk band: title, spots, snow stake ---------- */
+.band{background:var(--band);color:var(--band-ink);padding:calc(1rem + env(safe-area-inset-top, 0px)) 0 1.5rem}
+.top{display:flex;justify-content:space-between;align-items:center;gap:1rem}
+h1{font-size:1.55rem;letter-spacing:.01em}
+.plain{background:none;border:0;padding:.5rem 0;text-decoration:underline;text-underline-offset:.2em}
+.spots{display:flex;gap:.5rem;overflow-x:auto;padding:.75rem 1.1rem .35rem;margin:0 -1.1rem;scrollbar-width:none}
+.spots::-webkit-scrollbar{display:none}
+.chip{flex:none;min-height:2.5rem;padding:.3rem .95rem;border-radius:999px;border:1.5px solid rgba(255,255,255,.38);background:transparent;white-space:nowrap}
+.chip[aria-current="true"]{background:var(--band-ink);border-color:var(--band-ink);color:#10243A;font-weight:600}
+.chip.adder{border-style:dashed}
+
+.add{margin-top:.7rem;padding:.9rem;border:1.5px solid var(--band-rule);border-radius:.5rem}
+.add label{display:block;margin-bottom:.4rem}
+.addrow{display:flex;gap:.5rem}
+.addrow input{flex:1;min-width:0;min-height:2.75rem;padding:0 .75rem;border-radius:.35rem;border:0;background:#fff;color:#10243A}
+.addrow button{flex:none;min-height:2.75rem;padding:0 1rem;border-radius:.35rem;border:0;background:var(--blaze);color:#fff;font-weight:600}
+@media (prefers-color-scheme: dark){.addrow button{color:#10243A}}
+.results{margin-top:.5rem}
+.results button{display:block;width:100%;text-align:left;min-height:2.75rem;padding:.5rem .2rem;background:none;border:0;border-top:1px solid var(--band-rule)}
+.results button span{color:var(--band-muted)}
+.results p{padding:.5rem 0 0;color:var(--band-muted)}
+
+.hero{margin-top:1.1rem}
+.place h2{font-size:2rem;line-height:1.05}
+.place p{color:var(--band-muted)}
+.stakewrap{display:grid;grid-template-columns:auto 1fr;gap:1.5rem;align-items:end;margin-top:1.2rem}
+.stake{position:relative;height:13.5rem;width:6.3rem}
+.ticks{position:absolute;left:0;top:0;bottom:0;width:1.9rem}
+.ticks span{position:absolute;right:.75rem;transform:translateY(50%);font-size:.8rem;line-height:1;color:var(--band-muted)}
+.ticks span::after{content:"";position:absolute;right:-.7rem;top:50%;width:.45rem;height:1px;background:var(--band-muted)}
+.pole{position:absolute;left:1.9rem;right:.4rem;top:0;bottom:0;background:rgba(255,255,255,.07);border-left:2px solid rgba(255,255,255,.3);border-right:2px solid rgba(255,255,255,.3);border-bottom:3px solid rgba(255,255,255,.75)}
+.layers{position:absolute;left:0;right:0;bottom:0;height:100%;display:flex;flex-direction:column-reverse;transform-origin:bottom}
+.layer{flex:none;display:flex;align-items:center;justify-content:center;overflow:hidden;background:#fff;color:#10243A;font-size:.8rem;font-weight:600;line-height:1;border-top:1px solid rgba(16,36,58,.18)}
+.layer:nth-child(even){background:#D5E3F3}
+.cap{position:absolute;left:-.45rem;right:-.45rem;height:4px;border-radius:2px;background:var(--blaze);transform:translateY(50%)}
+@media (prefers-reduced-motion: no-preference){
+  .grow .layers{animation:settle .8s cubic-bezier(.2,.7,.2,1) both}
+  .grow .cap{animation:fadein .3s .7s both}
+}
+@keyframes settle{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+@keyframes fadein{from{opacity:0}to{opacity:1}}
+
+.big{display:flex;align-items:baseline;font-family:var(--condensed);line-height:.85}
+.num{font-size:5.4rem;font-weight:700;letter-spacing:-.01em}
+.unit{font-size:1.5rem;font-weight:500;margin-left:.3rem}
+.biglabel{margin:.45rem 0 .9rem;color:var(--band-muted)}
+.stats{margin:0}
+.stats div{display:flex;justify-content:space-between;align-items:baseline;gap:.75rem;padding:.4rem 0;border-top:1px solid var(--band-rule)}
+.stats dt{color:var(--band-muted)}
+.stats dd{margin:0;font-family:var(--condensed);font-size:1.3rem;font-weight:600;white-space:nowrap}
+.now{margin-top:1.2rem}
+.meta{display:flex;justify-content:space-between;align-items:center;gap:1rem;margin-top:.5rem;color:var(--band-muted);font-size:.9rem}
+.notice{margin-top:1rem;padding:.9rem 1rem;border:1.5px solid var(--band-rule);border-left:5px solid var(--blaze);border-radius:.3rem}
+.notice strong{display:block;margin-bottom:.25rem}
+.notice .act{display:block;margin-top:.8rem;min-height:2.75rem;padding:0 1.1rem;border-radius:.35rem;border:0;background:var(--blaze);color:#fff;font-weight:600}
+@media (prefers-color-scheme: dark){.notice .act{color:#10243A}}
+.notice .code{display:block;margin-top:.6rem;font-size:.8rem;color:var(--band-muted)}
+
+/* ---------- page ---------- */
+main section{margin-top:1.9rem}
+main h2{font-size:1.45rem;margin-bottom:.5rem}
+.sub{color:var(--slate);font-size:.92rem}
+.alert{margin-top:1.1rem;padding:.75rem .95rem;background:var(--drift);border-left:5px solid var(--blaze)}
+.alert strong{font-family:var(--condensed);font-size:1.2rem;font-weight:600}
+.alert p{font-size:.92rem;color:var(--slate)}
+
+.days{list-style:none;margin:0;padding:0}
+.day{display:grid;grid-template-columns:3.3rem 1fr 3.5rem 4.9rem;column-gap:.6rem;align-items:center;padding:.65rem 0;border-top:1px solid var(--shadow)}
+.d-when b{display:block;font-weight:600;line-height:1.15}
+.d-when span{font-size:.85rem;color:var(--slate)}
+.d-bar{height:.7rem;background:var(--shadow);border-radius:2px;overflow:hidden}
+.d-bar i{display:block;height:100%;background:var(--flake);border-radius:2px}
+.d-amt{font-family:var(--condensed);font-size:1.3rem;font-weight:600;text-align:right;white-space:nowrap}
+.d-amt small{font-size:.85rem;font-weight:500;margin-left:.15rem}
+.d-amt.none{color:var(--slate);font-weight:500}
+.d-temp{text-align:right;white-space:nowrap}
+.d-temp span{color:var(--slate)}
+.d-note{grid-column:2 / -1;font-size:.88rem;color:var(--slate);margin-top:.15rem}
+.day.peak .d-bar i{background:var(--blaze)}
+.day.rough .d-bar i{background:var(--flake-soft)}
+.day.rough .d-amt{color:var(--slate)}
+.roughnote{padding:.6rem 0 .5rem;border-top:1px solid var(--shadow);font-size:.88rem;color:var(--slate)}
+
+.hours{display:flex;overflow-x:auto;padding-bottom:.6rem;border-top:1px solid var(--shadow);border-bottom:1px solid var(--shadow)}
+.hr{flex:none;width:2.8rem;display:grid;grid-template-rows:1.3rem 1.1rem 3.6rem 1.4rem 1.2rem 1rem;justify-items:center;align-items:end;padding-top:.5rem;font-size:.85rem}
+.hours.dry .hr{grid-template-rows:1.3rem 0 .5rem 1.4rem 1.2rem 1rem}
+.hr.newday{border-left:1px solid var(--shadow)}
+.h-day{font-weight:600;align-self:start}
+.h-amt{font-family:var(--condensed);font-weight:600;font-size:.95rem}
+.h-bar{width:1.1rem;height:100%;display:flex;align-items:flex-end;border-bottom:2px solid var(--shadow)}
+.h-bar i{display:block;width:100%;background:var(--flake);border-radius:2px 2px 0 0}
+.h-temp{font-weight:500}
+.h-time{color:var(--slate);font-size:.8rem;white-space:nowrap}
+.h-tag{color:var(--blaze);font-size:.75rem;font-weight:600;line-height:1}
+
+.cmp{width:100%;border-collapse:collapse}
+.cmp th,.cmp td{padding:.6rem .2rem;border-top:1px solid var(--shadow);text-align:right}
+.cmp thead th{border-top:0;font-weight:500;font-size:.88rem;color:var(--slate);padding-top:0}
+.cmp th:first-child{text-align:left}
+.cmp td{font-family:var(--condensed);font-size:1.25rem;font-weight:600;white-space:nowrap}
+.cmp tbody th{font-weight:400}
+.cmp tbody button{background:none;border:0;padding:.3rem 0;text-align:left;text-decoration:underline;text-underline-offset:.2em}
+.cmp tr[aria-current="true"] button{font-weight:600;text-decoration:none}
+
+.foot{margin-top:2.4rem;padding-top:1rem;padding-bottom:3rem;font-size:.86rem;color:var(--slate)}
+.foot p{max-width:38rem;padding-top:1rem;border-top:1px solid var(--shadow)}
+@media (max-width:21.5rem){
+  .stakewrap{gap:1rem}
+  .num{font-size:4.4rem}
+  .day{grid-template-columns:3rem 1fr 3.2rem 4.5rem;column-gap:.45rem}
+}
+</style>
+</head>
+<body>
+
+<header class="band">
+  <div class="wrap">
+    <div class="top">
+      <h1>Snow Outlook</h1>
+      <button id="refresh" class="plain" type="button">Refresh</button>
+    </div>
+    <nav id="spots" class="spots" aria-label="Your spots"></nav>
+    <form id="add" class="add" hidden>
+      <label for="q">Find a town or ZIP code</label>
+      <div class="addrow">
+        <input id="q" type="search" autocomplete="off" enterkeyhint="search" placeholder="Brainerd, Lutsen, 56601">
+        <button type="submit">Search</button>
+      </div>
+      <div id="results" class="results" aria-live="polite"></div>
+    </form>
+    <section id="hero" class="hero"></section>
+  </div>
+</header>
+
+<main class="wrap">
+  <div id="alerts"></div>
+  <section id="daily"></section>
+  <section id="hourly"></section>
+  <section id="compare"></section>
+</main>
+
+<footer class="wrap foot">
+  <p id="source">Forecasts are computer-model output from <a href="https://open-meteo.com/">Open-Meteo</a> (weather data by Open-Meteo.com, CC BY 4.0). Alerts come from the US <a href="https://www.weather.gov/">National Weather Service</a>. Snow totals more than a week out change a lot, so treat them as an outlook, and snow depth is a model estimate, not a measurement.</p>
+</footer>
+
+<script>
+(function () {
+  'use strict';
+
+  var SPOTS_KEY = 'snowOutlook.spots.v1';
+  var SELECTED_KEY = 'snowOutlook.selected.v1';
+  var CACHE_KEY = 'snowOutlook.cache.v1';
+  var FORECAST_DAYS = 10;
+  var ROUGH_FROM_DAY = 7;           // days 8+ are shown as a rough outlook
+  var MAX_SPOTS = 12;
+  var STALE_AFTER_MS = 30 * 60 * 1000;
+  var DROP_CACHE_AFTER_MS = 36 * 60 * 60 * 1000;
+
+  var DEFAULT_SPOTS = [
+    { id: 'brainerd-46.358--94.201', name: 'Brainerd', region: 'Minnesota', lat: 46.358, lon: -94.201, awKey: '333828' },
+    { id: 'duluth-46.783--92.107', name: 'Duluth', region: 'Minnesota', lat: 46.783, lon: -92.107, awKey: '329420' }
+  ];
+
+  /* ---------- storage (works without it, just forgets) ---------- */
+  var store = {
+    get: function (k) { try { var v = localStorage.getItem(k); return v ? JSON.parse(v) : null; } catch (e) { return null; } },
+    set: function (k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* private mode or blocked */ } }
+  };
+
+  function validSpot(s) {
+    return s && typeof s.id === 'string' && typeof s.name === 'string' &&
+      typeof s.lat === 'number' && typeof s.lon === 'number' && isFinite(s.lat) && isFinite(s.lon);
+  }
+
+  var spots = (store.get(SPOTS_KEY) || []).filter(validSpot);
+  if (!spots.length) spots = DEFAULT_SPOTS.slice();
+  var selectedId = store.get(SELECTED_KEY);
+  if (!spots.some(function (s) { return s.id === selectedId; })) selectedId = spots[0].id;
+
+  var state = {};          // id -> { raw, fetchedAt, loading, error, alerts }
+  var cache = store.get(CACHE_KEY) || {};
+  var lastHeroKey = '';
+  var removeArmed = false;
+
+  spots.forEach(function (s) {
+    var c = cache[s.id];
+    state[s.id] = {};
+    if (c && c.raw && Date.now() - c.fetchedAt < DROP_CACHE_AFTER_MS) {
+      state[s.id].raw = c.raw;
+      state[s.id].fetchedAt = c.fetchedAt;
+    }
+  });
+
+  /* ---------- tiny DOM helper: API text only ever goes in as text ---------- */
+  function el(tag, props, kids) {
+    var n = document.createElement(tag), k, v;
+    if (props) for (k in props) {
+      v = props[k];
+      if (v == null || v === false) continue;
+      if (k === 'class') n.className = v;
+      else if (k === 'text') n.textContent = v;
+      else if (k.indexOf('on') === 0) n.addEventListener(k.slice(2), v);
+      else n.setAttribute(k, v === true ? '' : v);
+    }
+    if (kids != null) [].concat(kids).forEach(function (c) { if (c != null) n.append(c); });
+    return n;
+  }
+  function $(id) { return document.getElementById(id); }
+  function clear(n) { while (n.firstChild) n.removeChild(n.firstChild); return n; }
+
+  /* ---------- formatting ---------- */
+  function fmtIn(v) {
+    if (v == null || isNaN(v)) return '–';
+    if (v < 0.05) return '0';
+    if (v >= 10) return String(Math.round(v));
+    return v.toFixed(1);
+  }
+  function fmtT(v) {
+    if (v == null || isNaN(v)) return '–';
+    var n = Math.round(v);
+    return (n < 0 ? '−' + Math.abs(n) : String(n)) + '°';
+  }
+  function toInches(unit) {
+    unit = String(unit || '').toLowerCase();
+    if (unit === 'cm') return 1 / 2.54;
+    if (unit === 'mm') return 1 / 25.4;
+    if (unit === 'm') return 39.3701;
+    if (unit === 'ft' || unit === 'feet') return 12;
+    return 1; // inch
+  }
+  var WX = {
+    0: 'Clear', 1: 'Mostly clear', 2: 'Partly cloudy', 3: 'Overcast', 45: 'Fog', 48: 'Freezing fog',
+    51: 'Light drizzle', 53: 'Drizzle', 55: 'Heavy drizzle', 56: 'Freezing drizzle', 57: 'Freezing drizzle',
+    61: 'Light rain', 63: 'Rain', 65: 'Heavy rain', 66: 'Freezing rain', 67: 'Freezing rain',
+    71: 'Light snow', 73: 'Snow', 75: 'Heavy snow', 77: 'Snow grains',
+    80: 'Rain showers', 81: 'Rain showers', 82: 'Heavy rain showers',
+    85: 'Snow showers', 86: 'Heavy snow showers', 95: 'Thunderstorm', 96: 'Thunderstorm with hail', 99: 'Thunderstorm with hail'
+  };
+  function wx(code) {
+    if (typeof code === 'string') return code.indexOf('aw:') === 0 ? code.slice(3) : '';
+    return WX[code] || '';
+  }
+  function hourTag(code) {
+    if (typeof code === 'string') {
+      var p = code.toLowerCase();
+      if (/freez|ice|sleet/.test(p)) return 'ice';
+      if (/rain|shower|drizzle|storm/.test(p) && !/snow|flurr/.test(p)) return 'rain';
+      return '';
+    }
+    if (code === 56 || code === 57 || code === 66 || code === 67) return 'ice';
+    if ((code >= 51 && code <= 55) || (code >= 61 && code <= 65) || (code >= 80 && code <= 82)) return 'rain';
+    return '';
+  }
+  function utcDate(isoDay) { return new Date(isoDay + 'T00:00:00Z'); }
+  function weekday(isoDay) { return utcDate(isoDay).toLocaleDateString('en-US', { weekday: 'short', timeZone: 'UTC' }); }
+  function monthDay(isoDay) { return utcDate(isoDay).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }); }
+  function hourLabel(isoHour) {
+    var h = parseInt(isoHour.slice(11, 13), 10);
+    return (h % 12 === 0 ? 12 : h % 12) + (h < 12 ? ' AM' : ' PM');
+  }
+  function clock(ms) { return new Date(ms).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }); }
+
+  /* ---------- turn an API response into what the page shows ---------- */
+  function build(raw) {
+    var h = raw.hourly || {}, d = raw.daily || {}, c = raw.current || {};
+    var hu = raw.hourly_units || {}, du = raw.daily_units || {};
+    var times = h.time || [];
+    var snowK = toInches(hu.snowfall), depthK = toInches(hu.snow_depth || 'm'), daySnowK = toInches(du.snowfall_sum);
+    var snow = (h.snowfall || []).map(function (v) { return v == null ? 0 : v * snowK; });
+
+    // "now" on the spot's own clock, as YYYY-MM-DDTHH, to find our place in the hourly list
+    var localNow = new Date(Date.now() + (raw.utc_offset_seconds || 0) * 1000).toISOString().slice(0, 13);
+    var idx = -1, i;
+    for (i = 0; i < times.length; i++) { if (times[i].slice(0, 13) >= localNow) { idx = i; break; } }
+    if (idx < 0) idx = times.length - 1;
+
+    function sumNext(hours) {
+      var s = 0, end = Math.min(times.length - 1, idx + hours);
+      for (var j = idx + 1; j <= end; j++) s += snow[j];
+      return s;
+    }
+
+    // 7-day total split into the days it falls on. Each hourly value covers the hour before its timestamp.
+    var layers = [], byDay = {}, end7 = Math.min(times.length - 1, idx + 168);
+    for (i = idx + 1; i <= end7; i++) {
+      var t = times[i];
+      var day = new Date(Date.UTC(+t.slice(0, 4), +t.slice(5, 7) - 1, +t.slice(8, 10), +t.slice(11, 13)) - 3600000).toISOString().slice(0, 10);
+      if (!(day in byDay)) { byDay[day] = layers.length; layers.push({ day: day, inches: 0 }); }
+      layers[byDay[day]].inches += snow[i];
+    }
+
+    var depth = (h.snow_depth && h.snow_depth[idx] != null) ? h.snow_depth[idx] * depthK : null;
+
+    var days = (d.time || []).map(function (day, n) {
+      return {
+        day: day,
+        snow: (d.snowfall_sum && d.snowfall_sum[n] != null) ? d.snowfall_sum[n] * daySnowK : 0,
+        hi: d.temperature_2m_max ? d.temperature_2m_max[n] : null,
+        lo: d.temperature_2m_min ? d.temperature_2m_min[n] : null,
+        feelsLo: d.apparent_temperature_min ? d.apparent_temperature_min[n] : null,
+        gust: d.wind_gusts_10m_max ? d.wind_gusts_10m_max[n] : null,
+        code: d.weather_code ? d.weather_code[n] : null
+      };
+    });
+
+    var hours = [];
+    for (i = idx + 1; i <= Math.min(times.length - 1, idx + 48); i++) {
+      if (h.synthetic && h.synthetic[i]) break;   // only real hour-by-hour data goes in the strip
+      hours.push({ time: times[i], snow: snow[i], temp: h.temperature_2m ? h.temperature_2m[i] : null, code: h.weather_code ? h.weather_code[i] : null });
+    }
+
+    return {
+      next24: sumNext(24), next72: sumNext(72), next7d: sumNext(168),
+      layers: layers, depth: depth, days: days, hours: hours,
+      now: { temp: c.temperature_2m, feels: c.apparent_temperature, code: c.weather_code, wind: c.wind_speed_10m, gust: c.wind_gusts_10m }
+    };
+  }
+
+  /* ---------- network ---------- */
+  function getJSON(url, ms) {
+    var ctl = new AbortController();
+    var timer = setTimeout(function () { ctl.abort(); }, ms || 15000);
+    return fetch(url, { signal: ctl.signal }).then(function (r) {
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return r.json();
+    }).finally(function () { clearTimeout(timer); });
+  }
+  function forecastUrl(s) {
+    var p = new URLSearchParams({
+      latitude: s.lat.toFixed(4), longitude: s.lon.toFixed(4),
+      current: 'temperature_2m,apparent_temperature,weather_code,wind_speed_10m,wind_gusts_10m',
+      hourly: 'temperature_2m,snowfall,snow_depth,weather_code',
+      daily: 'weather_code,temperature_2m_max,temperature_2m_min,apparent_temperature_min,snowfall_sum,wind_gusts_10m_max',
+      forecast_days: String(FORECAST_DAYS),
+      temperature_unit: 'fahrenheit', wind_speed_unit: 'mph', precipitation_unit: 'inch', timezone: 'auto'
+    });
+    return 'https://api.open-meteo.com/v1/forecast?' + p.toString();
+  }
+  function loadSpot(s, force) {
+    if (src === 'accuweather') return awLoadSpot(s, force);
+    var st = state[s.id] || (state[s.id] = {});
+    st.loading = true;
+    return getJSON(forecastUrl(s)).then(function (raw) {
+      if (!raw || raw.error || !raw.hourly || !raw.daily) throw new Error('bad response');
+      st.raw = raw; st.fetchedAt = Date.now(); st.error = false;
+      cache[s.id] = { raw: raw, fetchedAt: st.fetchedAt };
+      store.set(CACHE_KEY, cache);
+    }).catch(function () { st.error = true; }).then(function () { st.loading = false; render(); });
+  }
+  function inUS(s) { return s.lat > 17 && s.lat < 72 && s.lon > -180 && s.lon < -64; }
+  function loadAlerts(s) {
+    if (src === 'accuweather') { render(); return Promise.resolve(); }   // alerts arrive with the forecast
+    var st = state[s.id] || (state[s.id] = {});
+    if (!inUS(s)) { st.alerts = []; return Promise.resolve(); }
+    return getJSON('https://api.weather.gov/alerts/active?point=' + s.lat.toFixed(4) + ',' + s.lon.toFixed(4), 12000).then(function (j) {
+      st.alerts = ((j && j.features) || []).map(function (f) { return f && f.properties; }).filter(Boolean).map(function (p) {
+        return { event: String(p.event || 'Weather alert'), headline: String(p.headline || '') };
+      });
+    }).catch(function () { st.alerts = null; }).then(render);
+  }
+  function loadAll(force) {
+    if (src === 'accuweather') {
+      // the chosen spot first, so Claude's one-time Allow prompt comes from a single call
+      var first = current();
+      awLoadSpot(first, force).then(function () {
+        if ((state[first.id] || {}).error) return;   // not allowed or not answering: don't send more calls the same way
+        spots.forEach(function (s) { if (s.id !== first.id) awLoadSpot(s, force); });
+      });
+      render();
+      return;
+    }
+    spots.forEach(function (s) { loadSpot(s); });
+    var sel = current();
+    if (sel) loadAlerts(sel);
+    render();
+  }
+
+  /* ---------- AccuWeather through the viewer's connector (inside Claude) ---------- */
+  var AW = 'AccuWeather';
+  var src = 'open-meteo';   // 'accuweather' once the Claude app hands us the connector
+  var mcp = null, fellBack = false, inClaude = false;
+  var STATES = { AL: 'Alabama', AK: 'Alaska', AZ: 'Arizona', AR: 'Arkansas', CA: 'California', CO: 'Colorado', CT: 'Connecticut', DE: 'Delaware', DC: 'District of Columbia', FL: 'Florida', GA: 'Georgia', HI: 'Hawaii', ID: 'Idaho', IL: 'Illinois', IN: 'Indiana', IA: 'Iowa', KS: 'Kansas', KY: 'Kentucky', LA: 'Louisiana', ME: 'Maine', MD: 'Maryland', MA: 'Massachusetts', MI: 'Michigan', MN: 'Minnesota', MS: 'Mississippi', MO: 'Missouri', MT: 'Montana', NE: 'Nebraska', NV: 'Nevada', NH: 'New Hampshire', NJ: 'New Jersey', NM: 'New Mexico', NY: 'New York', NC: 'North Carolina', ND: 'North Dakota', OH: 'Ohio', OK: 'Oklahoma', OR: 'Oregon', PA: 'Pennsylvania', RI: 'Rhode Island', SC: 'South Carolina', SD: 'South Dakota', TN: 'Tennessee', TX: 'Texas', UT: 'Utah', VT: 'Vermont', VA: 'Virginia', WA: 'Washington', WV: 'West Virginia', WI: 'Wisconsin', WY: 'Wyoming' };
+  function stateAbbr(region) {
+    for (var k in STATES) if (STATES[k] === region) return k;
+    return region || '';
+  }
+  function num(v) {
+    if (typeof v === 'number' && isFinite(v)) return v;
+    if (typeof v === 'string') { var m = v.match(/-?\d+(\.\d+)?/); if (m) return parseFloat(m[0]); }
+    return null;
+  }
+  function offsetSeconds(iso) {
+    var m = String(iso || '').match(/([+-])(\d{2}):(\d{2})$/);
+    return m ? (m[1] === '-' ? -1 : 1) * (+m[2] * 3600 + +m[3] * 60) : 0;
+  }
+  function phraseCode(p) { return typeof p === 'string' && p ? 'aw:' + p : null; }
+
+  // Reshape AccuWeather's answers into the same shape the page already draws from.
+  function awToRaw(dp, hp, cp) {
+    var dl = dp && dp.dailyForecast;
+    if (!Array.isArray(dl) || !dl.length) return null;
+    var off = offsetSeconds(dl[0] && dl[0].date), halves = {};
+    var daily = { time: [], snowfall_sum: [], temperature_2m_max: [], temperature_2m_min: [], apparent_temperature_min: [], wind_gusts_10m_max: [], weather_code: [] };
+    dl.forEach(function (d) {
+      var date = String((d && d.date) || '').slice(0, 10);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return;
+      var dy = d.day || {}, nt = d.night || {}, dx = dy.extended || {}, nx = nt.extended || {};
+      var ds = num(dx.snowValue) || 0, ns = num(nx.snowValue) || 0, g = [num(dx.gusts), num(nx.gusts)].filter(function (x) { return x != null; });
+      halves[date] = { day: ds, night: ns };
+      daily.time.push(date);
+      daily.snowfall_sum.push(ds + ns);
+      daily.temperature_2m_max.push(num(dy.temperature));
+      daily.temperature_2m_min.push(num(nt.temperature));
+      daily.apparent_temperature_min.push(num(nt.realFeelValue));
+      daily.wind_gusts_10m_max.push(g.length ? Math.max.apply(null, g) : null);
+      daily.weather_code.push(phraseCode(dy.phrase || dy.iconPhrase));
+    });
+    if (!daily.time.length) return null;
+
+    var cc = cp && cp.currentConditions, hl = (hp && hp.hourlyForecast) || [];
+    var hourly = { time: [], snowfall: [], temperature_2m: [], weather_code: [], synthetic: [] };
+    function push(t, snow, temp, code, synth) { hourly.time.push(t); hourly.snowfall.push(snow); hourly.temperature_2m.push(temp); hourly.weather_code.push(code); hourly.synthetic.push(synth); }
+    var last = new Date(Date.now() + off * 1000).toISOString().slice(0, 13);
+    push(last + ':00', 0, cc ? num(cc.temperatureValue) : null, null, false);   // "now" anchor
+    hl.forEach(function (h) {
+      var t = String((h && h.date) || '').slice(0, 13);
+      if (!/^\d{4}-\d{2}-\d{2}T\d{2}$/.test(t) || t <= last) return;
+      push(t + ':00', num(h.extended && h.extended.snowValue) || 0, num(h.temperatureValue != null ? h.temperatureValue : h.temperature), phraseCode(h.phrase || h.iconPhrase), false);
+      last = t;
+    });
+    // Past the hourly forecast, spread each day's and night's snow evenly over its 12 hours (day 7 AM–7 PM).
+    var endMs = Date.parse(daily.time[daily.time.length - 1] + 'T00:00:00Z') + 31 * 3600000;
+    for (var ms = Date.parse(last + ':00:00Z') + 3600000; ms < endMs; ms += 3600000) {
+      var iso = new Date(ms).toISOString(), hh = +iso.slice(11, 13), key = iso.slice(0, 10), which = 'night';
+      if (hh >= 7 && hh < 19) which = 'day';
+      else if (hh < 7) key = new Date(ms - 86400000).toISOString().slice(0, 10);
+      var hv = halves[key];
+      push(iso.slice(0, 16), hv ? hv[which] / 12 : 0, null, null, true);
+    }
+
+    var current = {};
+    if (cc) {
+      var cx = cc.extended || {};
+      current = { temperature_2m: num(cc.temperatureValue), apparent_temperature: num(cc.realFeelValue), weather_code: phraseCode(cc.phrase),
+        wind_speed_10m: num(cx.windValue != null ? cx.windValue : cc.windSpeedImperial), wind_gusts_10m: num(cx.gusts) };
+    } else if (hl[0]) {
+      var h0 = hl[0], hx = h0.extended || {};
+      current = { temperature_2m: num(h0.temperatureValue), apparent_temperature: num(h0.realFeelValue), weather_code: phraseCode(h0.phrase),
+        wind_speed_10m: num(hx.windValue), wind_gusts_10m: num(hx.gustsValue != null ? hx.gustsValue : hx.gusts) };
+    }
+    return { src: 'AccuWeather', utc_offset_seconds: off, hourly: hourly, daily: daily, current: current, hourly_units: { snowfall: 'inch' }, daily_units: { snowfall_sum: 'inch' } };
+  }
+
+  function textOf(v) {
+    if (typeof v === 'string') return v;
+    if (v && typeof v === 'object') {
+      var k; for (k in v) if (/^(localized|english|text|value)$/i.test(k) && typeof v[k] === 'string') return v[k];
+    }
+    return '';
+  }
+  function field(o, names) {
+    if (!o || typeof o !== 'object') return '';
+    for (var k in o) for (var i = 0; i < names.length; i++) if (k.toLowerCase() === names[i]) { var t = textOf(o[k]); if (t) return t; }
+    return '';
+  }
+  function awAlerts(payloads) {
+    var out = [], seen = {};
+    payloads.forEach(function (p) {
+      ((p && Array.isArray(p.alerts)) ? p.alerts : []).forEach(function (a) {
+        var area = a && (a.area || a.Area), areaText = Array.isArray(area) && area[0] ? field(area[0], ['summary', 'text']) : '';
+        var ev = field(a, ['title', 'event', 'name', 'description', 'category', 'type']) || 'Weather alert';
+        var hd = field(a, ['headline', 'summary', 'text', 'message']) || areaText;
+        if (hd === ev) hd = '';
+        var key = ev + '|' + hd;
+        if (!seen[key]) { seen[key] = true; out.push({ event: ev, headline: hd }); }
+      });
+    });
+    return out;
+  }
+
+  function awCall(tool, qp, force) {
+    var cache = { staleTime: 10 * 60 * 1000, gcTime: 36 * 60 * 60 * 1000 };
+    if (force) cache.refresh = true;
+    return mcp.callTool(AW, tool, { queryParams: qp }, { cache: cache });
+  }
+  function withRetry(fn) {
+    return fn().catch(function (e) {
+      if (!e || e.retryable !== true) throw e;
+      var wait = Math.min(60000, e.retryAfterMs || (700 + Math.random() * 1300));
+      return new Promise(function (res) { setTimeout(res, wait); }).then(fn);
+    });
+  }
+  function awKeyFor(s) {
+    if (typeof s.awKey === 'string' && s.awKey) return Promise.resolve(s.awKey);
+    var ab = stateAbbr(s.region);
+    return withRetry(function () { return awCall('widgets-search-claude', { query: s.name + (ab ? ', ' + ab : '') }); }).then(function (r) {
+      var hit = ((r && r.payload && r.payload.results) || []).filter(function (x) { return x && typeof x.locationKey === 'string'; })[0];
+      if (!hit) { var e = new Error('No AccuWeather match'); e.code = 'no_location'; throw e; }
+      s.awKey = hit.locationKey; saveSpots();
+      return s.awKey;
+    });
+  }
+  function isLifecycle(e) { return !!e && /^(not_granted|capability_disabled|capability_removed)$/.test(e.code); }
+  function fallBack() {
+    if (fellBack) return;
+    fellBack = true; src = 'open-meteo'; mcp = null; updateFooter(); loadAll();
+  }
+  function awLoadSpot(s, force) {
+    var st = state[s.id] || (state[s.id] = {});
+    st.loading = true;
+    return awKeyFor(s).then(function (key) {
+      var qp = { locationKey: key, unit: 'imperial' };
+      // the daily forecast goes alone first, so Claude's Allow prompt comes from one call, not three racing each other
+      return withRetry(function () { return awCall('widgets-daily-claude', qp, force); }).then(function (daily) {
+        return Promise.all([
+          daily,
+          withRetry(function () { return awCall('widgets-hourly-claude', qp, force); }).catch(function () { return null; }),
+          withRetry(function () { return awCall('widgets-current-claude', qp, force); }).catch(function () { return null; })
+        ]);
+      });
+    }).then(function (res) {
+      var pd = res[0] && res[0].payload, ph = res[1] && res[1].payload, pc = res[2] && res[2].payload;
+      var raw = awToRaw(pd, ph, pc);
+      if (!raw) { var e = new Error('Unexpected answer from AccuWeather'); e.code = 'bad_shape'; throw e; }
+      st.raw = raw; st.error = false; st.err = null;
+      st.fetchedAt = (res[0].cache && res[0].cache.storedAt) || Date.now();
+      st.alerts = awAlerts([pc, pd]);
+      cache[s.id] = { raw: raw, fetchedAt: st.fetchedAt };
+      store.set(CACHE_KEY, cache);
+    }).catch(function (e) {
+      st.error = true; st.err = e;
+      if (isLifecycle(e) || (e && e.code === 'held_export' && !e.message)) fallBack();
+    }).then(function () { st.loading = false; render(); });
+  }
+  function awErrorText(e) {
+    var c = e && e.code;
+    if (c === 'server_not_connected' || c === 'server_not_found') return ['AccuWeather isn’t connected.', 'In Claude, open Settings, then Connectors, and connect AccuWeather (free, no account). Then tap Try again.'];
+    if (c === 'needs_reauth') return ['AccuWeather needs reconnecting.', 'In Claude, open Settings, then Connectors, and reconnect AccuWeather. Then tap Try again.'];
+    if (c === 'not_in_manifest' || c === 'approval_required' || c === 'consent_required') return ['This page needs your OK to use AccuWeather.', 'Tap the button below, then choose Allow when Claude asks. You only do this once.'];
+    if (c === 'selection_required') return ['You have more than one AccuWeather connection.', 'Pick one when Claude asks, then tap Try again.'];
+    if (c === 'blocked_by_policy') return ['AccuWeather isn’t available to this page.', 'Claude turned it off for this page. Open the page’s menu in Claude, choose Permissions, and turn AccuWeather on.'];
+    if (c === 'held_export') return ['The live forecast can’t run in this copy.', String(e.message || '')];
+    if (c === 'no_location') return ['AccuWeather couldn’t find this spot.', 'Remove it, then add it again with Add a spot.'];
+    if (c === 'server_unavailable' || c === 'rate_limited') return ['AccuWeather isn’t answering right now.', 'Try again in a minute.'];
+    return ['The forecast didn’t load.', 'Tap Try again.'];
+  }
+  function awAction(e) {
+    var c = e && e.code;
+    if (c === 'held_export' || c === 'blocked_by_policy' || c === 'no_location') return null;
+    var allow = c === 'not_in_manifest' || c === 'approval_required' || c === 'consent_required';
+    // a tap is what lets Claude show its Allow prompt, so the retry runs straight from the button
+    return { label: allow ? 'Allow AccuWeather' : 'Try again', run: function () { loadAll(true); } };
+  }
+  function noticeEl(title, body, action, code) {
+    return el('div', { class: 'notice', role: 'status' }, [
+      el('strong', { text: title }),
+      body ? el('span', { text: body }) : null,
+      action ? el('button', { type: 'button', class: 'act', text: action.label, onclick: action.run }) : null,
+      code ? el('small', { class: 'code', text: 'Error code: ' + code }) : null
+    ]);
+  }
+  var footerOriginal = null;
+  function updateFooter() {
+    var p = $('source');
+    if (!p) return;
+    if (!footerOriginal) footerOriginal = p.cloneNode(true);
+    if (src !== 'accuweather') { p.replaceWith(footerOriginal.cloneNode(true)); return; }
+    clear(p).append('Forecasts come from ', el('a', { href: 'https://www.accuweather.com/', text: 'AccuWeather' }),
+      ' through your AccuWeather connector in Claude, along with any government weather alerts. Past the next 12 hours, snow is spread evenly over each day and night. Snow totals more than a week out change a lot, so treat them as an outlook.');
+  }
+  function awSearch(q, out) {
+    withRetry(function () { return awCall('widgets-search-claude', { query: q }); }).then(function (r) {
+      clear(out);
+      var list = ((r && r.payload && r.payload.results) || []).filter(function (x) { return x && typeof x.locationKey === 'string' && typeof x.name === 'string'; });
+      if (!list.length) { out.append(el('p', { text: 'No places found for “' + q + '”. Add the state, like “Lutsen, MN”, or try a ZIP code.' })); return; }
+      list.forEach(function (x) {
+        var parts = x.name.split(', '), name = parts[0], rest = parts.slice(1).join(', '), region = STATES[rest] || rest;
+        out.append(el('button', { type: 'button', onclick: function () { awAddSpot(name, region, x.locationKey, out); } },
+          [name, region ? el('span', { text: ', ' + region }) : null]));
+      });
+    }).catch(function (e) {
+      var t = awErrorText(e);
+      clear(out).append(el('p', { text: t[0] + (t[1] ? ' ' + t[1] : '') }));
+    });
+  }
+  function awAddSpot(name, region, key, out) {
+    clear(out).append(el('p', { text: 'Adding ' + name + '…' }));
+    withRetry(function () { return awCall('widgets-daily-claude', { locationKey: key, unit: 'imperial' }); }).then(function (r) {
+      var info = r && r.payload && r.payload.location && r.payload.location.info;
+      var lat = info && num(info.latitude), lon = info && num(info.longitude);
+      if (lat == null || lon == null) { var e = new Error('No position'); e.code = 'no_location'; throw e; }
+      addSpot({ name: name, region: region, lat: lat, lon: lon, awKey: key });
+    }).catch(function (e) {
+      var t = awErrorText(e);
+      clear(out).append(el('p', { text: t[0] + (t[1] ? ' ' + t[1] : '') }));
+    });
+  }
+  function startSource() {
+    var tries = 0, inFrame = false;
+    try { inFrame = window.self !== window.top; } catch (e) { inFrame = true; }
+    (function wait() {
+      var c = window.claude;
+      if (c && typeof c.use === 'function') {
+        inClaude = true;
+        var settled = false;
+        var timer = setTimeout(function () { if (!settled) { settled = true; loadAll(); } }, 12000);
+        Promise.resolve(c.use('mcp')).then(function (ns) {
+          if (ns && !fellBack) { mcp = ns; src = 'accuweather'; updateFooter(); }
+          if (!settled || ns) { settled = true; clearTimeout(timer); loadAll(); }
+        }, function () { if (!settled) { settled = true; clearTimeout(timer); loadAll(); } });
+        return;
+      }
+      if (inFrame && tries++ < 15) { setTimeout(wait, 100); return; }
+      loadAll();
+    })();
+  }
+
+  /* ---------- state changes ---------- */
+  function current() { return spots.filter(function (s) { return s.id === selectedId; })[0] || spots[0]; }
+  function saveSpots() { store.set(SPOTS_KEY, spots); store.set(SELECTED_KEY, selectedId); }
+  function select(id) {
+    selectedId = id; removeArmed = false; saveSpots();
+    var s = current(), st = state[s.id] || {};
+    if (st.alerts === undefined) loadAlerts(s);
+    render();
+    window.scrollTo(0, 0);
+  }
+  function addSpot(place) {
+    var id = (place.name + '-' + place.lat.toFixed(3) + '-' + place.lon.toFixed(3)).toLowerCase().replace(/[^a-z0-9.\-]+/g, '-');
+    if (!spots.some(function (s) { return s.id === id; })) {
+      spots.push({ id: id, name: place.name, region: place.region, lat: place.lat, lon: place.lon, awKey: place.awKey || undefined });
+      state[id] = {};
+    }
+    selectedId = id; removeArmed = false; saveSpots();
+    $('add').hidden = true; $('q').value = ''; clear($('results'));
+    var s = current();
+    loadSpot(s); loadAlerts(s); render();
+  }
+  function removeCurrent() {
+    if (spots.length < 2) return;
+    if (!removeArmed) { removeArmed = true; render(); setTimeout(function () { if (removeArmed) { removeArmed = false; render(); } }, 5000); return; }
+    var id = selectedId;
+    spots = spots.filter(function (s) { return s.id !== id; });
+    delete state[id]; delete cache[id]; store.set(CACHE_KEY, cache);
+    selectedId = spots[0].id; removeArmed = false; saveSpots();
+    var s = current();
+    if ((state[s.id] || {}).alerts === undefined) loadAlerts(s);
+    render();
+  }
+
+  /* ---------- rendering ---------- */
+  function renderSpots() {
+    var nav = clear($('spots'));
+    spots.forEach(function (s) {
+      nav.append(el('button', { type: 'button', class: 'chip', 'aria-current': s.id === selectedId ? 'true' : null, text: s.name, onclick: function () { select(s.id); } }));
+    });
+    if (spots.length < MAX_SPOTS) {
+      nav.append(el('button', {
+        type: 'button', class: 'chip adder', text: 'Add a spot', 'aria-expanded': $('add').hidden ? 'false' : 'true',
+        onclick: function () { var f = $('add'); f.hidden = !f.hidden; if (!f.hidden) $('q').focus(); renderSpots(); }
+      }));
+    }
+  }
+
+  function stakeScale(total) {
+    var max = Math.max(6, Math.ceil(total * 1.15));
+    var step = max <= 8 ? 1 : max <= 16 ? 2 : max <= 36 ? 6 : 12;
+    max = Math.ceil(max / step) * step;
+    return { max: max, step: step };
+  }
+
+  function renderHero() {
+    var s = current(), st = state[s.id] || {}, hero = clear($('hero'));
+    hero.append(el('div', { class: 'place' }, [el('h2', { text: s.name }), s.region ? el('p', { text: s.region }) : null]));
+
+    if (!st.raw) {
+      if (st.error && src === 'accuweather') {
+        var why = awErrorText(st.err), code = st.err && typeof st.err.code === 'string' ? st.err.code : '';
+        hero.append(noticeEl(why[0], why[1], awAction(st.err), code));
+      } else if (st.error && inClaude) {
+        hero.append(noticeEl('Claude didn’t give this page the forecast.',
+          'Close this page and open Snow Outlook app again from your artifacts in Claude, signed in to your own account. If this keeps showing, tell Claude the error code below.',
+          null, 'no_connector_access'));
+      } else if (st.error) {
+        hero.append(noticeEl('Can’t reach the forecast service.',
+          'Check your connection and try again. If this is a file preview, open Snow Outlook from your home screen instead, because previews block live data.',
+          { label: 'Try again', run: function () { loadAll(true); } }, 'offline'));
+      } else {
+        hero.append(el('p', { class: 'now', text: 'Getting the forecast…' }));
+      }
+      lastHeroKey = '';
+      return;
+    }
+
+    var m = build(st.raw), sc = stakeScale(m.next7d), t, ticks = el('div', { class: 'ticks', 'aria-hidden': 'true' });
+    for (t = 0; t <= sc.max; t += sc.step) ticks.append(el('span', { style: 'bottom:' + (t / sc.max * 100) + '%', text: String(t) }));
+
+    var layers = el('div', { class: 'layers' });
+    m.layers.forEach(function (L) {
+      var pct = L.inches / sc.max * 100;
+      if (pct < 0.4) return;
+      layers.append(el('div', { class: 'layer', style: 'height:' + pct.toFixed(2) + '%', text: pct >= 8 ? weekday(L.day) : '' }));
+    });
+    var capPct = Math.min(100, m.next7d / sc.max * 100);
+    var heroKey = s.id + ':' + st.fetchedAt;
+    var stake = el('div', {
+      class: 'stake' + (heroKey !== lastHeroKey ? ' grow' : ''), role: 'img',
+      'aria-label': 'Snow stake showing ' + fmtIn(m.next7d) + ' inches expected over the next 7 days'
+    }, [ticks, el('div', { class: 'pole' }, [layers, el('div', { class: 'cap', style: 'bottom:' + capPct.toFixed(2) + '%' })])]);
+    lastHeroKey = heroKey;
+
+    var stats = el('dl', { class: 'stats' }, [
+      el('div', null, [el('dt', { text: 'Next 24 hours' }), el('dd', { text: fmtIn(m.next24) + ' in' })]),
+      el('div', null, [el('dt', { text: 'Next 3 days' }), el('dd', { text: fmtIn(m.next72) + ' in' })]),
+      m.depth != null ? el('div', null, [el('dt', { text: 'On the ground, est.' }), el('dd', { text: fmtIn(m.depth) + ' in' })]) : null
+    ]);
+    hero.append(el('div', { class: 'stakewrap' }, [
+      stake,
+      el('div', { class: 'reading' }, [
+        el('p', { class: 'big' }, [el('span', { class: 'num', text: fmtIn(m.next7d) }), el('span', { class: 'unit', text: 'in' })]),
+        el('p', { class: 'biglabel', text: m.next7d < 0.05 ? 'No snow in the next 7 days' : 'of snow in the next 7 days' }),
+        stats
+      ])
+    ]));
+
+    var n = m.now, bits = [];
+    if (n.temp != null) bits.push('Right now it’s ' + fmtT(n.temp) + (n.feels != null ? ', feels like ' + fmtT(n.feels) : '') + '.');
+    if (wx(n.code)) bits.push(wx(n.code) + '.');
+    if (n.wind != null) bits.push('Wind ' + Math.round(n.wind) + ' mph' + (n.gust != null ? ', gusts to ' + Math.round(n.gust) : '') + '.');
+    hero.append(el('p', { class: 'now', text: bits.join(' ') }));
+
+    var status = st.loading ? 'Updating…' :
+      (st.error && src === 'accuweather') ? awErrorText(st.err)[0] + ' Showing the forecast from ' + clock(st.fetchedAt) + '.' :
+      st.error ? 'Offline. Showing the forecast saved at ' + clock(st.fetchedAt) :
+      'Updated ' + clock(st.fetchedAt) + (st.raw.src ? ' from ' + st.raw.src : '');
+    hero.append(el('p', { class: 'meta' }, [
+      el('span', { text: status }),
+      spots.length > 1 ? el('button', { type: 'button', class: 'plain', text: removeArmed ? 'Tap again to remove' : 'Remove this spot', onclick: removeCurrent }) : null
+    ]));
+  }
+
+  function renderAlerts() {
+    var box = clear($('alerts')), st = state[current().id] || {};
+    (st.alerts || []).forEach(function (a) {
+      box.append(el('div', { class: 'alert', role: 'status' }, [el('strong', { text: a.event }), a.headline ? el('p', { text: a.headline }) : null]));
+    });
+  }
+
+  function renderDaily() {
+    var sec = clear($('daily')), st = state[current().id] || {};
+    if (!st.raw) return;
+    var m = build(st.raw), max = 2, peak = -1, peakVal = 0.95;
+    m.days.forEach(function (d, i) { if (d.snow > max) max = d.snow; if (d.snow > peakVal && i < ROUGH_FROM_DAY) { peakVal = d.snow; peak = i; } });
+    sec.append(el('h2', { text: 'Next ' + m.days.length + ' days' }));
+    var list = el('ol', { class: 'days' });
+    m.days.forEach(function (d, i) {
+      if (i === ROUGH_FROM_DAY) list.append(el('li', { class: 'roughnote', text: 'From here on it’s a rough outlook. These amounts often change.' }));
+      var note = [];
+      if (wx(d.code)) note.push(wx(d.code));
+      if (d.gust != null && d.gust >= 20) note.push('gusts to ' + Math.round(d.gust) + ' mph');
+      var noteText = note.join(', ');
+      if (noteText) noteText += '.';
+      if (d.feelsLo != null && d.feelsLo <= 0) noteText += (noteText ? ' ' : '') + 'Feels like ' + fmtT(d.feelsLo) + ' at the coldest.';
+      var none = d.snow < 0.05;
+      list.append(el('li', { class: 'day' + (i === peak ? ' peak' : '') + (i >= ROUGH_FROM_DAY ? ' rough' : '') }, [
+        el('div', { class: 'd-when' }, [el('b', { text: i === 0 ? 'Today' : weekday(d.day) }), el('span', { text: monthDay(d.day) })]),
+        el('div', { class: 'd-bar', 'aria-hidden': 'true' }, el('i', { style: 'width:' + Math.min(100, d.snow / max * 100).toFixed(1) + '%' })),
+        el('div', { class: 'd-amt' + (none ? ' none' : '') }, [fmtIn(d.snow), el('small', { text: 'in' })]),
+        el('div', { class: 'd-temp' }, [fmtT(d.hi), el('span', { text: ' / ' + fmtT(d.lo) })]),
+        noteText ? el('p', { class: 'd-note', text: noteText }) : null
+      ]));
+    });
+    sec.append(list);
+  }
+
+  function renderHourly() {
+    var sec = clear($('hourly')), st = state[current().id] || {};
+    if (!st.raw) return;
+    var m = build(st.raw);
+    if (!m.hours.length) return;
+    var max = 0.5, dry = true, span = m.hours.length;
+    m.hours.forEach(function (h) { if (h.snow > max) max = h.snow; if (h.snow >= 0.05) dry = false; });
+    sec.append(el('h2', { text: 'Next ' + span + ' hours' }));
+    var strip = el('div', { class: 'hours' + (dry ? ' dry' : ''), tabindex: '0', role: 'group', 'aria-label': 'Snowfall and temperature for each of the next ' + span + ' hours' });
+    m.hours.forEach(function (h, i) {
+      var midnight = h.time.slice(11, 13) === '00';
+      strip.append(el('div', { class: 'hr' + (midnight && i > 0 ? ' newday' : '') }, [
+        el('span', { class: 'h-day', text: (midnight || i === 0) ? weekday(h.time.slice(0, 10)) : '' }),
+        el('span', { class: 'h-amt', text: h.snow >= 0.05 ? h.snow.toFixed(1) : '' }),
+        el('span', { class: 'h-bar', 'aria-hidden': 'true' }, h.snow >= 0.05 ? el('i', { style: 'height:' + Math.max(6, h.snow / max * 100).toFixed(1) + '%' }) : null),
+        el('span', { class: 'h-temp', text: fmtT(h.temp) }),
+        el('span', { class: 'h-time', text: hourLabel(h.time) }),
+        el('span', { class: 'h-tag', text: hourTag(h.code) })
+      ]));
+    });
+    sec.append(strip);
+    sec.append(el('p', { class: 'sub', style: 'margin-top:.45rem', text: dry ? 'No snow in the next ' + span + ' hours. Swipe sideways for later temperatures.' : 'Bars show inches of snow each hour. Swipe sideways for more.' }));
+  }
+
+  function renderCompare() {
+    var sec = clear($('compare'));
+    sec.append(el('h2', { text: 'Your spots' }));
+    if (spots.length < 2) {
+      sec.append(el('p', { class: 'sub', text: 'Add the places you ride or ski and they’ll line up here, most snow first.' }));
+      return;
+    }
+    var rows = spots.map(function (s) {
+      var st = state[s.id] || {};
+      return { s: s, m: st.raw ? build(st.raw) : null };
+    }).sort(function (a, b) { return (b.m ? b.m.next72 : -1) - (a.m ? a.m.next72 : -1); });
+    var body = el('tbody');
+    rows.forEach(function (r) {
+      body.append(el('tr', { 'aria-current': r.s.id === selectedId ? 'true' : null }, [
+        el('th', { scope: 'row' }, el('button', { type: 'button', text: r.s.name, onclick: function () { select(r.s.id); } })),
+        el('td', { text: r.m ? fmtIn(r.m.next24) : '–' }),
+        el('td', { text: r.m ? fmtIn(r.m.next72) : '–' }),
+        el('td', { text: r.m ? fmtIn(r.m.next7d) : '–' })
+      ]));
+    });
+    sec.append(el('table', { class: 'cmp' }, [
+      el('thead', null, el('tr', null, [el('th', { scope: 'col', text: 'Inches of snow' }), el('th', { scope: 'col', text: '24 hr' }), el('th', { scope: 'col', text: '3 days' }), el('th', { scope: 'col', text: '7 days' })])),
+      body
+    ]));
+  }
+
+  function render() {
+    var strip = document.querySelector('.hours'), keep = strip ? strip.scrollLeft : 0;
+    renderSpots(); renderHero(); renderAlerts(); renderDaily(); renderHourly(); renderCompare();
+    strip = document.querySelector('.hours');
+    if (strip && keep) strip.scrollLeft = keep;
+  }
+
+  /* ---------- search ---------- */
+  $('add').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var q = $('q').value.trim(), out = clear($('results'));
+    if (q.length < 2) { out.append(el('p', { text: 'Type at least two characters.' })); return; }
+    out.append(el('p', { text: 'Searching…' }));
+    if (src === 'accuweather') { awSearch(q, out); return; }
+    getJSON('https://geocoding-api.open-meteo.com/v1/search?count=8&language=en&format=json&name=' + encodeURIComponent(q), 12000).then(function (j) {
+      clear(out);
+      var list = (j && j.results) || [];
+      if (!list.length) { out.append(el('p', { text: 'No places found for “' + q + '”. Try a nearby town or a ZIP code.' })); return; }
+      list.forEach(function (r) {
+        if (typeof r.latitude !== 'number' || typeof r.longitude !== 'number') return;
+        var region = [r.admin1, r.country_code && r.country_code !== 'US' ? r.country : null].filter(Boolean).join(', ');
+        out.append(el('button', { type: 'button', onclick: function () { addSpot({ name: String(r.name), region: region, lat: r.latitude, lon: r.longitude }); } },
+          [String(r.name), region ? el('span', { text: ', ' + region }) : null]));
+      });
+    }).catch(function () {
+      clear(out).append(el('p', { text: 'Search didn’t go through. Check your connection and try again.' }));
+    });
+  });
+
+  $('refresh').addEventListener('click', function () { loadAll(true); });
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState !== 'visible') return;
+    var oldest = Math.min.apply(null, spots.map(function (s) { return (state[s.id] || {}).fetchedAt || 0; }));
+    if (Date.now() - oldest > STALE_AFTER_MS) loadAll();
+  });
+
+  render();
+  startSource();
+
+  // installed to a home screen: keep the app itself on the phone so it opens without signal (forecasts still need it)
+  if ('serviceWorker' in navigator && location.protocol === 'https:' && !window.claude) {
+    window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); });
+  }
+})();
+</script>
+</body>
+</html>
