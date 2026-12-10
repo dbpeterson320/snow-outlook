@@ -5,12 +5,15 @@ A small web app that shows snowfall forecasts for the places you ride and ski. A
 - 24-hour, 3-day and 7-day snow totals for each saved spot, side by side
 - 10-day outlook and hour-by-hour snow and temperature for the next 48 hours
 - Wind chill, gusts and active National Weather Service alerts (US)
+- Leads with the ECMWF model and shows how much four models agree (high, medium or low confidence)
+- Snow on the ground from NOAA's National Snow Analysis (lower 48)
+- Best direction to ride: nearby towns within 25, 50 or 75 miles, ranked by snow on the ground plus recent and coming snow
 - Reopens without signal, showing the last forecast it loaded
 
-There is no build step, no account and no API key. Everything is in `index.html`, with `sw.js` for offline use and `manifest.webmanifest` plus `icons/` for the home screen.
+There is no build step, no account and no API key. Everything is in `index.html`, with `towns/` (US towns of 1,000+ people, one file per state), `sw.js` for offline use and `manifest.webmanifest` plus `icons/` for the home screen.
 
 ## Data
 
-Forecasts are computer-model output from [Open-Meteo](https://open-meteo.com/) (weather data by Open-Meteo.com, CC BY 4.0). Open-Meteo's free API is for non-commercial use. Alerts come from the US [National Weather Service](https://www.weather.gov/).
+Forecasts are computer-model output from [Open-Meteo](https://open-meteo.com/) (weather data by Open-Meteo.com, CC BY 4.0): ECMWF IFS HRES 9 km first, with GFS, Canadian GEM and DWD ICON for agreement. Snow on the ground comes from NOAA's [National Snow Analysis](https://www.nohrsc.noaa.gov/nsa/) map service. Town names and positions are from [GeoNames](https://www.geonames.org/) (CC BY 4.0), via the `all-the-cities` package. Open-Meteo's free API is for non-commercial use. Alerts come from the US [National Weather Service](https://www.weather.gov/).
 
-Saved spots stay in the browser on the device. The only thing sent anywhere is each spot's latitude and longitude, which go to the two services above to fetch its forecast.
+Saved spots stay in the browser on the device. The only thing sent anywhere is each spot's latitude and longitude, which go to the services above to fetch its forecast.

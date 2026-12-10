@@ -154,6 +154,20 @@ main h2{font-size:1.45rem;margin-bottom:.5rem}
 .cmp tbody button{background:none;border:0;padding:.3rem 0;text-align:left;text-decoration:underline;text-underline-offset:.2em}
 .cmp tr[aria-current="true"] button{font-weight:600;text-decoration:none}
 
+.conf{margin-top:.6rem;font-size:.9rem;color:var(--band-muted)}
+
+.dirctl{display:flex;flex-wrap:wrap;align-items:center;gap:.4rem .5rem;margin:.2rem 0 .8rem;font-size:.92rem;color:var(--slate)}
+.dirctl select{min-height:2.4rem;max-width:11rem;padding:0 .4rem;border:1.5px solid var(--shadow);border-radius:.35rem;background:var(--drift);color:var(--ink)}
+.seg{display:inline-flex;border:1.5px solid var(--shadow);border-radius:.35rem;overflow:hidden}
+.seg button{min-height:2.4rem;min-width:3.1rem;padding:0 .55rem;border:0;background:var(--drift)}
+.seg button+button{border-left:1.5px solid var(--shadow)}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--snow);font-weight:600}
+.verdict{font-family:var(--condensed);font-size:1.6rem;font-weight:600;line-height:1.1}
+.verdict+p{margin:.2rem 0 .6rem;color:var(--slate);font-size:.92rem}
+.cmp.dir td{font-size:1.1rem}
+.cmp.dir tbody th span{display:block;font-size:.82rem;color:var(--slate)}
+.cmp.dir tr.home th{font-weight:600}
+
 .foot{margin-top:2.4rem;padding-top:1rem;padding-bottom:3rem;font-size:.86rem;color:var(--slate)}
 .foot p{max-width:38rem;padding-top:1rem;border-top:1px solid var(--shadow)}
 @media (max-width:21.5rem){
@@ -188,11 +202,12 @@ main h2{font-size:1.45rem;margin-bottom:.5rem}
   <div id="alerts"></div>
   <section id="daily"></section>
   <section id="hourly"></section>
+  <section id="direction"></section>
   <section id="compare"></section>
 </main>
 
 <footer class="wrap foot">
-  <p id="source">Forecasts are computer-model output from <a href="https://open-meteo.com/">Open-Meteo</a> (weather data by Open-Meteo.com, CC BY 4.0). Alerts come from the US <a href="https://www.weather.gov/">National Weather Service</a>. Snow totals more than a week out change a lot, so treat them as an outlook, and snow depth is a model estimate, not a measurement.</p>
+  <p id="source">Snow amounts lead with the ECMWF model (the European forecast, the one Windy shows first). The GFS (US), Canadian and ICON (German) models are checked alongside it to show how much they agree. All four come from <a href="https://open-meteo.com/">Open-Meteo</a> (weather data by Open-Meteo.com, CC BY 4.0). Snow on the ground comes from NOAA’s daily <a href="https://www.nohrsc.noaa.gov/nsa/">National Snow Analysis</a>, which blends weather-station and satellite reports with a snow model; outside the lower 48 it’s a model estimate. Alerts come from the US <a href="https://www.weather.gov/">National Weather Service</a>. Town names and places are from <a href="https://www.geonames.org/">GeoNames</a> (CC BY 4.0). Snow totals more than a week out change a lot, so treat them as an outlook.</p>
 </footer>
 
 <script>
@@ -312,8 +327,78 @@ main h2{font-size:1.45rem;margin-bottom:.5rem}
   }
   function clock(ms) { return new Date(ms).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }); }
 
+  /* ---------- several weather models in one answer ---------- */
+  // ECMWF leads (it's what Windy shows first); the others fill any gap and show how much the models agree.
+  var MODELS = [
+    { id: 'ecmwf_ifs', name: 'ECMWF' },
+    { id: 'gfs_seamless', name: 'GFS' },
+    { id: 'gem_seamless', name: 'Canadian' },
+    { id: 'icon_seamless', name: 'ICON' }
+  ];
+  function splitKey(k) {
+    for (var i = 0; i < MODELS.length; i++) {
+      var suf = '_' + MODELS[i].id;
+      if (k.length > suf.length && k.slice(-suf.length) === suf) return { base: k.slice(0, -suf.length), model: MODELS[i].id };
+    }
+    return null;
+  }
+  // Open-Meteo answers a several-model request with keys like snowfall_ecmwf_ifs. Fold them back into plain keys.
+  function mergeSection(sec, units) {
+    var out = {}, outU = {}, per = {};
+    if (!sec) return { sec: sec, units: units, per: per };
+    Object.keys(sec).forEach(function (k) {
+      var sp = splitKey(k);
+      if (!sp) { out[k] = sec[k]; if (units && units[k]) outU[k] = units[k]; return; }
+      (per[sp.base] = per[sp.base] || {})[sp.model] = sec[k];
+      if (units && units[k] && !outU[sp.base]) outU[sp.base] = units[k];
+    });
+    Object.keys(per).forEach(function (base) {
+      if (base in out) return;
+      var vals = MODELS.map(function (M) { return per[base][M.id]; }).filter(function (v) { return v !== undefined; });
+      if (Array.isArray(vals[0])) {
+        out[base] = vals[0].map(function (_, i) {
+          for (var j = 0; j < vals.length; j++) if (Array.isArray(vals[j]) && vals[j][i] != null) return vals[j][i];
+          return null;
+        });
+      } else {
+        out[base] = null;
+        for (var j = 0; j < vals.length; j++) if (vals[j] != null) { out[base] = vals[j]; break; }
+      }
+    });
+    return { sec: out, units: outU, per: per };
+  }
+  function fold(raw) {
+    if (!raw || raw.folded) return raw;
+    var h = mergeSection(raw.hourly, raw.hourly_units), d = mergeSection(raw.daily, raw.daily_units), c = mergeSection(raw.current, raw.current_units);
+    var out = {}, k;
+    for (k in raw) out[k] = raw[k];
+    out.hourly = h.sec; out.hourly_units = h.units; out.daily = d.sec; out.daily_units = d.units; out.current = c.sec;
+    out.models = { hourly: h.per.snowfall || null, daily: d.per.snowfall_sum || null };
+    var ec = h.per.snowfall && h.per.snowfall.ecmwf_ifs;
+    if (Array.isArray(ec)) out.lead = ec.filter(function (v) { return v != null; }).length > ec.length / 2 ? 'ECMWF' : 'ECMWF and other models';
+    out.folded = true;
+    return out;
+  }
+
+  // How well the models agree on an amount: a range and a plain high / medium / low.
+  function agreement(vals, main) {
+    vals = (vals || []).filter(function (v) { return v != null && isFinite(v); });
+    if (vals.length < 2) return null;
+    var lo = Math.min.apply(null, vals), hi = Math.max.apply(null, vals);
+    var sorted = vals.slice().sort(function (a, b) { return a - b; }), mid = sorted[Math.floor(sorted.length / 2)];
+    var ref = Math.max(main || 0, mid), spread = hi - lo;
+    var level = spread <= Math.max(0.75, 0.35 * ref) ? 'high' : spread > Math.max(2, 0.9 * ref) ? 'low' : 'medium';
+    return { lo: lo, hi: hi, n: vals.length, level: level };
+  }
+  function fmtRange(a) {
+    function r(v) { return v < 0.05 ? '0' : v < 2 ? v.toFixed(1) : String(Math.round(v)); }
+    var lo = r(a.lo), hi = r(a.hi);
+    return (lo === hi ? hi : lo + '–' + hi) + ' in';
+  }
+
   /* ---------- turn an API response into what the page shows ---------- */
   function build(raw) {
+    raw = fold(raw);
     var h = raw.hourly || {}, d = raw.daily || {}, c = raw.current || {};
     var hu = raw.hourly_units || {}, du = raw.daily_units || {};
     var times = h.time || [];
@@ -343,10 +428,29 @@ main h2{font-size:1.45rem;margin-bottom:.5rem}
 
     var depth = (h.snow_depth && h.snow_depth[idx] != null) ? h.snow_depth[idx] * depthK : null;
 
+    // each model's own total over the same hours, to show how much they agree
+    var mh = raw.models && raw.models.hourly, md = raw.models && raw.models.daily;
+    function modelSums(hours) {
+      if (!mh) return [];
+      var end = Math.min(times.length - 1, idx + hours), out = [];
+      MODELS.forEach(function (M) {
+        var a = mh[M.id];
+        if (!Array.isArray(a)) return;
+        var s = 0, n = 0;
+        for (var j = idx + 1; j <= end; j++) if (a[j] != null) { s += a[j] * snowK; n++; }
+        if (n && n >= (end - idx) * 0.9) out.push(s);   // a model that doesn't reach this far doesn't count
+      });
+      return out;
+    }
+    var next72 = sumNext(72);
+
     var days = (d.time || []).map(function (day, n) {
+      var snowAmt = (d.snowfall_sum && d.snowfall_sum[n] != null) ? d.snowfall_sum[n] * daySnowK : 0;
+      var per = md ? MODELS.map(function (M) { var a = md[M.id]; return Array.isArray(a) && a[n] != null ? a[n] * daySnowK : null; }) : [];
       return {
         day: day,
-        snow: (d.snowfall_sum && d.snowfall_sum[n] != null) ? d.snowfall_sum[n] * daySnowK : 0,
+        snow: snowAmt,
+        agree: agreement(per, snowAmt),
         hi: d.temperature_2m_max ? d.temperature_2m_max[n] : null,
         lo: d.temperature_2m_min ? d.temperature_2m_min[n] : null,
         feelsLo: d.apparent_temperature_min ? d.apparent_temperature_min[n] : null,
@@ -362,7 +466,7 @@ main h2{font-size:1.45rem;margin-bottom:.5rem}
     }
 
     return {
-      next24: sumNext(24), next72: sumNext(72), next7d: sumNext(168),
+      next24: sumNext(24), next72: next72, next7d: sumNext(168), agree72: agreement(modelSums(72), next72), lead: raw.lead || '',
       layers: layers, depth: depth, days: days, hours: hours,
       now: { temp: c.temperature_2m, feels: c.apparent_temperature, code: c.weather_code, wind: c.wind_speed_10m, gust: c.wind_gusts_10m }
     };
@@ -384,16 +488,60 @@ main h2{font-size:1.45rem;margin-bottom:.5rem}
       hourly: 'temperature_2m,snowfall,snow_depth,weather_code',
       daily: 'weather_code,temperature_2m_max,temperature_2m_min,apparent_temperature_min,snowfall_sum,wind_gusts_10m_max',
       forecast_days: String(FORECAST_DAYS),
+      models: MODELS.map(function (M) { return M.id; }).join(','),
       temperature_unit: 'fahrenheit', wind_speed_unit: 'mph', precipitation_unit: 'inch', timezone: 'auto'
     });
     return 'https://api.open-meteo.com/v1/forecast?' + p.toString();
   }
+
+  /* ---------- snow on the ground: NOAA's National Snow Analysis (lower 48 only) ---------- */
+  var GROUND_KEY = 'snowOutlook.ground.v1';
+  var GROUND_FRESH_MS = 3 * 60 * 60 * 1000;   // NOAA updates it four times a day
+  var NSA = 'https://mapservices.weather.noaa.gov/raster/rest/services/snow/NOHRSC_Snow_Analysis/MapServer/identify';
+  var ground = store.get(GROUND_KEY) || {};   // id -> { inches, asOf, at }
+  function inLower48(lat, lon) { return lat > 24 && lat < 50 && lon > -125.5 && lon < -66.5; }
+  function nsaTime(t) {   // "12/10/2026 12:00:00 PM", in UTC
+    var m = String(t || '').match(/^(\d+)\/(\d+)\/(\d{4}) (\d+):(\d+):\d+ (AM|PM)$/);
+    if (!m) return null;
+    var hr = +m[4] % 12 + (m[6] === 'PM' ? 12 : 0);
+    return Date.UTC(+m[3], +m[1] - 1, +m[2], hr, +m[5]);
+  }
+  function fetchGround(lat, lon) {
+    if (!inLower48(lat, lon)) return Promise.resolve(null);
+    var p = new URLSearchParams({
+      geometry: lon.toFixed(4) + ',' + lat.toFixed(4), geometryType: 'esriGeometryPoint', sr: '4326',
+      layers: 'all', tolerance: '1', imageDisplay: '400,400,96', returnGeometry: 'false', f: 'json',
+      mapExtent: [lon - 0.5, lat - 0.5, lon + 0.5, lat + 0.5].map(function (v) { return v.toFixed(4); }).join(',')
+    });
+    return getJSON(NSA + '?' + p.toString(), 12000).then(function (j) {
+      var res = (j && j.results) || [], depth = null, asOf = null;
+      res.forEach(function (r) {
+        var a = (r && r.attributes) || {};
+        if (r.layerId === 3) depth = parseFloat(a['Service Pixel Value']);   // snow depth, meters
+        if (r.layerId === 2) asOf = nsaTime(a.idp_validtime);
+      });
+      if (depth == null || !isFinite(depth) || depth < 0) return null;     // -99999 is open water or no data
+      return { inches: depth * 39.3701, asOf: asOf };
+    });
+  }
+  function loadGround(s, force) {
+    var g = ground[s.id];
+    if (!force && g && Date.now() - g.at < GROUND_FRESH_MS) return Promise.resolve();
+    return fetchGround(s.lat, s.lon).then(function (r) {
+      if (r) ground[s.id] = { inches: r.inches, asOf: r.asOf, at: Date.now() };
+      else delete ground[s.id];
+      store.set(GROUND_KEY, ground);
+    }).catch(function () { /* keep the last reading, or fall back to the model estimate */ }).then(render);
+  }
+
   function loadSpot(s, force) {
     if (src === 'accuweather') return awLoadSpot(s, force);
     var st = state[s.id] || (state[s.id] = {});
     st.loading = true;
+    loadGround(s, force);
     return getJSON(forecastUrl(s)).then(function (raw) {
       if (!raw || raw.error || !raw.hourly || !raw.daily) throw new Error('bad response');
+      raw = fold(raw);
       st.raw = raw; st.fetchedAt = Date.now(); st.error = false;
       cache[s.id] = { raw: raw, fetchedAt: st.fetchedAt };
       store.set(CACHE_KEY, cache);
@@ -421,9 +569,10 @@ main h2{font-size:1.45rem;margin-bottom:.5rem}
       render();
       return;
     }
-    spots.forEach(function (s) { loadSpot(s); });
+    spots.forEach(function (s) { loadSpot(s, force); });
     var sel = current();
     if (sel) loadAlerts(sel);
+    loadDirection(force);
     render();
   }
 
@@ -667,6 +816,168 @@ main h2{font-size:1.45rem;margin-bottom:.5rem}
     })();
   }
 
+  /* ---------- best direction to ride: nearby towns ranked by snow ---------- */
+  var HOME_KEY = 'snowOutlook.home.v1', RADIUS_KEY = 'snowOutlook.radius.v1', DIR_KEY = 'snowOutlook.direction.v1';
+  var RADII = [25, 50, 75];
+  var DIR_FRESH_MS = 60 * 60 * 1000;
+  var homeId = store.get(HOME_KEY), radius = store.get(RADIUS_KEY);
+  if (RADII.indexOf(radius) < 0) radius = 50;
+  var dir = store.get(DIR_KEY);         // { key, at, home, rows }
+  var dirLoading = false, dirError = '', townIndex = null, townFiles = {};
+  var COMPASS = ['north', 'northeast', 'east', 'southeast', 'south', 'southwest', 'west', 'northwest'];
+  var COMPASS_SHORT = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+
+  function homeSpot() { return spots.filter(function (s) { return s.id === homeId; })[0] || spots[0]; }
+  function rad(d) { return d * Math.PI / 180; }
+  function miles(a, b) {
+    var dLat = rad(b.lat - a.lat), dLon = rad(b.lon - a.lon);
+    var x = Math.sin(dLat / 2) * Math.sin(dLat / 2) + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
+    return 3958.8 * 2 * Math.atan2(Math.sqrt(x), Math.sqrt(1 - x));
+  }
+  function bearing(a, b) {
+    var y = Math.sin(rad(b.lon - a.lon)) * Math.cos(rad(b.lat));
+    var x = Math.cos(rad(a.lat)) * Math.sin(rad(b.lat)) - Math.sin(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.cos(rad(b.lon - a.lon));
+    return (Math.atan2(y, x) * 180 / Math.PI + 360) % 360;
+  }
+  function sector8(b) { return Math.round(b / 45) % 8; }
+
+  // towns/XX.json: [name, lat, lon, population] for every US town of 1,000+ people, one file per state
+  function townsNear(home, r) {
+    var dLat = r / 69, dLon = r / (69 * Math.cos(rad(home.lat)));
+    var box = [home.lat - dLat, home.lon - dLon, home.lat + dLat, home.lon + dLon];
+    var idxP = townIndex ? Promise.resolve(townIndex) : getJSON('towns/index.json', 12000).then(function (j) { townIndex = j; return j; });
+    return idxP.then(function (ix) {
+      var states = Object.keys(ix || {}).filter(function (st) {
+        var b = ix[st];
+        return Array.isArray(b) && b[0] <= box[2] && b[2] >= box[0] && b[1] <= box[3] && b[3] >= box[1];
+      });
+      return Promise.all(states.map(function (st) {
+        if (townFiles[st]) return townFiles[st];
+        return (townFiles[st] = getJSON('towns/' + st + '.json', 12000).then(function (l) {
+          return (Array.isArray(l) ? l : []).map(function (t) { return { name: String(t[0]), st: st, lat: +t[1], lon: +t[2], pop: +t[3] || 0 }; });
+        }, function (e) { delete townFiles[st]; throw e; }));
+      }));
+    }).then(function (lists) { return [].concat.apply([], lists); });
+  }
+
+  // In each of 8 directions, the biggest town in the near half and the far half: up to 16 places spread all around.
+  function pickTowns(home, r, towns) {
+    var best = {};
+    towns.forEach(function (t) {
+      var mi = miles(home, t);
+      if (mi < 4 || mi > r) return;
+      var b = bearing(home, t), key = sector8(b) + (mi > r * 0.55 ? 'far' : 'near');
+      if (!best[key] || t.pop > best[key].pop) best[key] = { name: t.name, st: t.st, lat: t.lat, lon: t.lon, pop: t.pop, mi: mi, brg: b };
+    });
+    return Object.keys(best).map(function (k) { return best[k]; });
+  }
+
+  function sumRange(a, from, to) {
+    var s = 0;
+    for (var i = from; i <= to && i < (a || []).length; i++) s += a[i] == null ? 0 : a[i];
+    return s;
+  }
+  // A few NOAA lookups at a time, so we don't flood their server.
+  function groundAll(places) {
+    var out = new Array(places.length), next = 0;
+    function worker() {
+      if (next >= places.length) return Promise.resolve();
+      var i = next++;
+      return fetchGround(places[i].lat, places[i].lon).then(function (g) { out[i] = g; }, function () { out[i] = null; }).then(worker);
+    }
+    return Promise.all([worker(), worker(), worker(), worker()]).then(function () { return out; });
+  }
+
+  function loadDirection(force) {
+    if (src === 'accuweather' || !spots.length) return;
+    var home = homeSpot(), key = home.id + '|' + radius;
+    if (!force && dir && dir.key === key && Date.now() - dir.at < DIR_FRESH_MS) return;
+    if (dirLoading) return;
+    if (!inLower48(home.lat, home.lon)) { dirError = 'This works for spots in the lower 48 states.'; render(); return; }
+    dirLoading = true; dirError = ''; render();
+    townsNear(home, radius).then(function (towns) {
+      var places = [{ name: home.name, home: true, lat: home.lat, lon: home.lon, mi: 0, brg: 0 }].concat(pickTowns(home, radius, towns));
+      if (places.length < 2) throw new Error('no towns');
+      var p = new URLSearchParams({
+        latitude: places.map(function (t) { return t.lat.toFixed(3); }).join(','),
+        longitude: places.map(function (t) { return t.lon.toFixed(3); }).join(','),
+        daily: 'snowfall_sum', past_days: '3', forecast_days: '4', models: 'ecmwf_ifs',
+        precipitation_unit: 'inch', timezone: 'auto'
+      });
+      return Promise.all([getJSON('https://api.open-meteo.com/v1/forecast?' + p.toString(), 20000), groundAll(places)]).then(function (res) {
+        var fc = Array.isArray(res[0]) ? res[0] : [res[0]], gr = res[1];
+        if (fc.length !== places.length) throw new Error('bad response');
+        var rows = places.map(function (t, i) {
+          var f = fc[i] || {}, d = mergeSection(f.daily, f.daily_units), k = toInches(d.units.snowfall_sum);
+          var a = d.sec && d.sec.snowfall_sum, past = sumRange(a, 0, 2) * k, coming = sumRange(a, 3, 6) * k;
+          var g = gr[i] ? gr[i].inches : null;
+          return { name: t.name, st: t.st || '', home: !!t.home, mi: t.mi, brg: t.brg, ground: g, past: past, coming: coming,
+            score: (g || 0) + past + 0.5 * coming };
+        });
+        dir = { key: key, at: Date.now(), home: home.name, rows: rows };
+        store.set(DIR_KEY, dir);
+      });
+    }).catch(function () {
+      dirError = 'Couldn’t check nearby towns. Tap Refresh to try again.';
+    }).then(function () { dirLoading = false; render(); });
+  }
+
+  function renderDirection() {
+    var sec = clear($('direction'));
+    if (src === 'accuweather') return;
+    var home = homeSpot();
+    sec.append(el('h2', { text: 'Best direction to ride' }));
+
+    var pick = el('select', { 'aria-label': 'Home spot', onchange: function (e) {
+      homeId = e.target.value; store.set(HOME_KEY, homeId); loadDirection(); render();
+    } }, spots.map(function (s) { return el('option', { value: s.id, selected: s.id === home.id ? true : null, text: s.name }); }));
+    var seg = el('span', { class: 'seg', role: 'group', 'aria-label': 'How far to look' }, RADII.map(function (r) {
+      return el('button', { type: 'button', 'aria-pressed': r === radius ? 'true' : 'false', text: r + ' mi', onclick: function () {
+        radius = r; store.set(RADIUS_KEY, r); loadDirection(); render();
+      } });
+    }));
+    sec.append(el('div', { class: 'dirctl' }, [el('span', { text: 'From' }), pick, el('span', { text: 'within' }), seg]));
+
+    var fresh = dir && dir.key === home.id + '|' + radius;
+    if (!fresh) {
+      sec.append(el('p', { class: 'sub', text: dirLoading ? 'Checking towns around ' + home.name + '…' : (dirError || 'Tap Refresh to check towns around ' + home.name + '.') }));
+      return;
+    }
+    var rows = dir.rows.slice(), homeRow = rows.filter(function (r) { return r.home; })[0];
+    var others = rows.filter(function (r) { return !r.home; }).sort(function (a, b) { return b.score - a.score; });
+    var top = others[0];
+
+    var verdict, why;
+    if (!top || top.score < 0.5) {
+      verdict = 'No snow worth the trip';
+      why = 'Little or no snow on the ground or coming within ' + radius + ' miles of ' + dir.home + '.';
+    } else if (homeRow && homeRow.score >= top.score) {
+      verdict = 'Stay close to home';
+      why = dir.home + ' has as much snow as anywhere within ' + radius + ' miles.';
+    } else {
+      verdict = 'Head ' + COMPASS[sector8(top.brg)];
+      why = 'Most snow around ' + top.name + ', ' + Math.round(top.mi) + ' miles ' + COMPASS[sector8(top.brg)] +
+        (top.ground != null && top.ground >= 0.5 ? ', with ' + fmtIn(top.ground) + ' in on the ground.' : '.');
+    }
+    sec.append(el('p', { class: 'verdict', text: verdict }), el('p', { text: why }));
+
+    var body = el('tbody');
+    [homeRow].concat(others.slice(0, 4)).forEach(function (r) {
+      if (!r) return;
+      body.append(el('tr', { class: r.home ? 'home' : null }, [
+        el('th', { scope: 'row' }, [r.name, el('span', { text: r.home ? 'Home' : Math.round(r.mi) + ' mi ' + COMPASS_SHORT[sector8(r.brg)] })]),
+        el('td', { text: r.ground != null ? fmtIn(r.ground) : '–' }),
+        el('td', { text: fmtIn(r.past) }),
+        el('td', { text: fmtIn(r.coming) })
+      ]));
+    });
+    sec.append(el('table', { class: 'cmp dir' }, [
+      el('thead', null, el('tr', null, [el('th', { scope: 'col', text: 'Inches of snow' }), el('th', { scope: 'col', text: 'Ground' }), el('th', { scope: 'col', text: 'Last 3 d' }), el('th', { scope: 'col', text: 'Next 3 d' })])),
+      body
+    ]));
+    sec.append(el('p', { class: 'sub', style: 'margin-top:.45rem', text: 'Ranked by snow on the ground plus the last 3 days, and half of what’s coming. Checked ' + clock(dir.at) + '.' }));
+  }
+
   /* ---------- state changes ---------- */
   function current() { return spots.filter(function (s) { return s.id === selectedId; })[0] || spots[0]; }
   function saveSpots() { store.set(SPOTS_KEY, spots); store.set(SELECTED_KEY, selectedId); }
@@ -694,6 +1005,8 @@ main h2{font-size:1.45rem;margin-bottom:.5rem}
     var id = selectedId;
     spots = spots.filter(function (s) { return s.id !== id; });
     delete state[id]; delete cache[id]; store.set(CACHE_KEY, cache);
+    delete ground[id]; store.set(GROUND_KEY, ground);
+    if (homeId === id) { homeId = null; store.set(HOME_KEY, null); loadDirection(); }
     selectedId = spots[0].id; removeArmed = false; saveSpots();
     var s = current();
     if ((state[s.id] || {}).alerts === undefined) loadAlerts(s);
@@ -761,10 +1074,16 @@ main h2{font-size:1.45rem;margin-bottom:.5rem}
     }, [ticks, el('div', { class: 'pole' }, [layers, el('div', { class: 'cap', style: 'bottom:' + capPct.toFixed(2) + '%' })])]);
     lastHeroKey = heroKey;
 
+    var g = ground[s.id], groundRow = null;
+    if (g && src !== 'accuweather') {
+      groundRow = el('div', null, [el('dt', { text: 'On the ground' + (g.asOf ? ', ' + monthDay(new Date(g.asOf).toISOString().slice(0, 10)) : '') }), el('dd', { text: fmtIn(g.inches) + ' in' })]);
+    } else if (m.depth != null) {
+      groundRow = el('div', null, [el('dt', { text: 'On the ground, model est.' }), el('dd', { text: fmtIn(m.depth) + ' in' })]);
+    }
     var stats = el('dl', { class: 'stats' }, [
       el('div', null, [el('dt', { text: 'Next 24 hours' }), el('dd', { text: fmtIn(m.next24) + ' in' })]),
       el('div', null, [el('dt', { text: 'Next 3 days' }), el('dd', { text: fmtIn(m.next72) + ' in' })]),
-      m.depth != null ? el('div', null, [el('dt', { text: 'On the ground, est.' }), el('dd', { text: fmtIn(m.depth) + ' in' })]) : null
+      groundRow
     ]);
     hero.append(el('div', { class: 'stakewrap' }, [
       stake,
@@ -775,6 +1094,13 @@ main h2{font-size:1.45rem;margin-bottom:.5rem}
       ])
     ]));
 
+    var a = m.agree72;
+    if (a) {
+      hero.append(el('p', { class: 'conf', text: a.hi < 0.3
+        ? 'All ' + a.n + ' weather models agree: little or no snow in the next 3 days.'
+        : (a.level === 'high' ? 'High' : a.level === 'medium' ? 'Medium' : 'Low') + ' confidence. The ' + a.n + ' weather models say ' + fmtRange(a) + ' for the next 3 days.' }));
+    }
+
     var n = m.now, bits = [];
     if (n.temp != null) bits.push('Right now it’s ' + fmtT(n.temp) + (n.feels != null ? ', feels like ' + fmtT(n.feels) : '') + '.');
     if (wx(n.code)) bits.push(wx(n.code) + '.');
@@ -784,7 +1110,7 @@ main h2{font-size:1.45rem;margin-bottom:.5rem}
     var status = st.loading ? 'Updating…' :
       (st.error && src === 'accuweather') ? awErrorText(st.err)[0] + ' Showing the forecast from ' + clock(st.fetchedAt) + '.' :
       st.error ? 'Offline. Showing the forecast saved at ' + clock(st.fetchedAt) :
-      'Updated ' + clock(st.fetchedAt) + (st.raw.src ? ' from ' + st.raw.src : '');
+      'Updated ' + clock(st.fetchedAt) + (st.raw.src ? ' from ' + st.raw.src : m.lead ? ', led by ' + m.lead : '');
     hero.append(el('p', { class: 'meta' }, [
       el('span', { text: status }),
       spots.length > 1 ? el('button', { type: 'button', class: 'plain', text: removeArmed ? 'Tap again to remove' : 'Remove this spot', onclick: removeCurrent }) : null
@@ -813,6 +1139,7 @@ main h2{font-size:1.45rem;margin-bottom:.5rem}
       var noteText = note.join(', ');
       if (noteText) noteText += '.';
       if (d.feelsLo != null && d.feelsLo <= 0) noteText += (noteText ? ' ' : '') + 'Feels like ' + fmtT(d.feelsLo) + ' at the coldest.';
+      if (d.agree && d.agree.hi >= 0.3) noteText += (noteText ? ' ' : '') + 'Models ' + fmtRange(d.agree) + ', ' + d.agree.level + ' confidence.';
       var none = d.snow < 0.05;
       list.append(el('li', { class: 'day' + (i === peak ? ' peak' : '') + (i >= ROUGH_FROM_DAY ? ' rough' : '') }, [
         el('div', { class: 'd-when' }, [el('b', { text: i === 0 ? 'Today' : weekday(d.day) }), el('span', { text: monthDay(d.day) })]),
@@ -877,7 +1204,7 @@ main h2{font-size:1.45rem;margin-bottom:.5rem}
 
   function render() {
     var strip = document.querySelector('.hours'), keep = strip ? strip.scrollLeft : 0;
-    renderSpots(); renderHero(); renderAlerts(); renderDaily(); renderHourly(); renderCompare();
+    renderSpots(); renderHero(); renderAlerts(); renderDaily(); renderHourly(); renderDirection(); renderCompare();
     strip = document.querySelector('.hours');
     if (strip && keep) strip.scrollLeft = keep;
   }
