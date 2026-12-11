@@ -6,6 +6,12 @@ Every change to Snow Outlook is listed here, newest first. Version numbers follo
 
 Nothing yet.
 
+## [2.1.1] - 2026-12-11
+
+### Added
+- Screenshots in the app details your phone and app stores read when you install Snow Outlook.
+- The privacy policy now covers the Android app and its home-screen widgets.
+
 ## [2.1.0] - 2026-12-11
 
 ### Added
