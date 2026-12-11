@@ -1,8 +1,6 @@
 <resources>
     <string name="app_name">Snow Outlook</string>
-    <string name="widget_name">Snow Outlook</string>
-    <string name="widget_desc">Snow in the next 24 hours and 3 days at one spot</string>
-    <string name="pick_spot">Pick a spot for the widget</string>
     <string name="site_url">https://dbpeterson320.github.io/snow-outlook/</string>
     <string name="asset_statements" translatable="false">[{ \"relation\": [\"delegate_permission/common.handle_all_urls\"], \"target\": { \"namespace\": \"web\", \"site\": \"https://dbpeterson320.github.io\" } }]</string>
+    <string name="shortcut_spots">Widget spots</string>
 </resources>

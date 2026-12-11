@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/root" style="@style/W.Root" android:orientation="vertical">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
+        <TextView style="@style/W.Place" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="My spots" />
+        <TextView style="@style/W.Small" android:layout_width="52dp" android:layout_height="wrap_content" android:gravity="end" android:text="24 h" />
+        <TextView style="@style/W.Small" android:layout_width="58dp" android:layout_height="wrap_content" android:gravity="end" android:text="3 days" />
+    </LinearLayout>
+    <LinearLayout android:id="@+id/row0" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="horizontal" android:gravity="center_vertical">
+        <TextView android:id="@+id/n0" style="@style/W.Mid" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:textSize="15sp" />
+        <TextView android:id="@+id/a0" style="@style/W.Mid" android:layout_width="52dp" android:layout_height="wrap_content" android:gravity="end" android:textSize="16sp" />
+        <TextView android:id="@+id/b0" style="@style/W.Mid" android:layout_width="58dp" android:layout_height="wrap_content" android:gravity="end" android:textSize="16sp" />
+    </LinearLayout>
+    <LinearLayout android:id="@+id/row1" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="horizontal" android:gravity="center_vertical">
+        <TextView android:id="@+id/n1" style="@style/W.Mid" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:textSize="15sp" />
+        <TextView android:id="@+id/a1" style="@style/W.Mid" android:layout_width="52dp" android:layout_height="wrap_content" android:gravity="end" android:textSize="16sp" />
+        <TextView android:id="@+id/b1" style="@style/W.Mid" android:layout_width="58dp" android:layout_height="wrap_content" android:gravity="end" android:textSize="16sp" />
+    </LinearLayout>
+    <LinearLayout android:id="@+id/row2" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="horizontal" android:gravity="center_vertical">
+        <TextView android:id="@+id/n2" style="@style/W.Mid" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:textSize="15sp" />
+        <TextView android:id="@+id/a2" style="@style/W.Mid" android:layout_width="52dp" android:layout_height="wrap_content" android:gravity="end" android:textSize="16sp" />
+        <TextView android:id="@+id/b2" style="@style/W.Mid" android:layout_width="58dp" android:layout_height="wrap_content" android:gravity="end" android:textSize="16sp" />
+    </LinearLayout>
+    <LinearLayout android:id="@+id/row3" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="horizontal" android:gravity="center_vertical">
+        <TextView android:id="@+id/n3" style="@style/W.Mid" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:textSize="15sp" />
+        <TextView android:id="@+id/a3" style="@style/W.Mid" android:layout_width="52dp" android:layout_height="wrap_content" android:gravity="end" android:textSize="16sp" />
+        <TextView android:id="@+id/b3" style="@style/W.Mid" android:layout_width="58dp" android:layout_height="wrap_content" android:gravity="end" android:textSize="16sp" />
+    </LinearLayout>
+    <TextView android:id="@+id/updated" style="@style/W.Small" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="10sp" />
+</LinearLayout>

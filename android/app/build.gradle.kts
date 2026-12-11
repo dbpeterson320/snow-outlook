@@ -11,8 +11,8 @@ android {
         applicationId = "io.github.dbpeterson320.snowoutlook"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "1.1-widgets"
     }
 
     compileOptions {
@@ -25,4 +25,5 @@ android {
 dependencies {
     // Opens the Snow Outlook website full-screen in Chrome (a Trusted Web Activity)
     implementation("com.google.androidbrowserhelper:androidbrowserhelper:2.5.0")
+    implementation(project(":widgets"))
 }
