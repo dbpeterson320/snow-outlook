@@ -26,7 +26,8 @@
   --flake:#2F6DB5;       /* snowfall */
   --flake-soft:#9DBDE2;  /* low-confidence snowfall */
   --blaze:#E8590C;       /* trail-marker orange: alerts, biggest day */
-  --band:#10243A;        /* the dusk band behind the snow stake */
+  --blaze-ink:#C2410C;   /* the same orange, dark enough for small text */
+  --band:#10243A;       /* the dusk band behind the snow stake */
   --band-ink:#F2F5F9;
   --band-muted:#A9BBD0;
   --band-rule:rgba(255,255,255,.17);
@@ -35,7 +36,7 @@
 @media (prefers-color-scheme: dark){
   :root{
     --snow:#0E1B2B; --drift:#16283C; --shadow:#27405A; --ink:#EAF0F7; --slate:#9DB0C6;
-    --flake:#7FB2EA; --flake-soft:#41648F; --blaze:#FF8A3D; --band:#081320;
+    --flake:#7FB2EA; --flake-soft:#41648F; --blaze:#FF8A3D; --blaze-ink:#FF8A3D; --band:#081320;
   }
 }
 *{box-sizing:border-box}
@@ -129,6 +130,7 @@ main h2{font-size:1.45rem;margin-bottom:.5rem}
 .d-temp span{color:var(--slate)}
 .d-note{grid-column:2 / -1;font-size:.88rem;color:var(--slate);margin-top:.15rem}
 .day.peak .d-bar i{background:var(--blaze)}
+.d-peak{color:var(--blaze-ink);font-weight:600}
 .day.rough .d-bar i{background:var(--flake-soft)}
 .day.rough .d-amt{color:var(--slate)}
 .roughnote{padding:.6rem 0 .5rem;border-top:1px solid var(--shadow);font-size:.88rem;color:var(--slate)}
@@ -1144,12 +1146,14 @@ main h2{font-size:1.45rem;margin-bottom:.5rem}
       if (d.feelsLo != null && d.feelsLo <= 0) noteText += (noteText ? ' ' : '') + 'Feels like ' + fmtT(d.feelsLo) + ' at the coldest.';
       if (d.agree && d.agree.hi >= 0.3) noteText += (noteText ? ' ' : '') + 'Models ' + fmtRange(d.agree) + ', ' + d.agree.level + ' confidence.';
       var none = d.snow < 0.05;
+      // The orange bar marks the week's snowiest day; say so in the note line so it explains itself.
+      var peakTag = i === peak ? el('span', { class: 'd-peak', text: 'Snowiest day this week' }) : null;
       list.append(el('li', { class: 'day' + (i === peak ? ' peak' : '') + (i >= ROUGH_FROM_DAY ? ' rough' : '') }, [
         el('div', { class: 'd-when' }, [el('b', { text: i === 0 ? 'Today' : weekday(d.day) }), el('span', { text: monthDay(d.day) })]),
         el('div', { class: 'd-bar', 'aria-hidden': 'true' }, el('i', { style: 'width:' + Math.min(100, d.snow / max * 100).toFixed(1) + '%' })),
         el('div', { class: 'd-amt' + (none ? ' none' : '') }, [fmtIn(d.snow), el('small', { text: 'in' })]),
         el('div', { class: 'd-temp' }, [fmtT(d.hi), el('span', { text: ' / ' + fmtT(d.lo) })]),
-        noteText ? el('p', { class: 'd-note', text: noteText }) : null
+        (noteText || peakTag) ? el('p', { class: 'd-note' }, [peakTag, peakTag && noteText ? ' · ' : null, noteText || null]) : null
       ]));
     });
     sec.append(list);
