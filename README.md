@@ -17,3 +17,7 @@ There is no build step, no account and no API key. Everything is in `index.html`
 Forecasts are computer-model output from [Open-Meteo](https://open-meteo.com/) (weather data by Open-Meteo.com, CC BY 4.0): ECMWF IFS HRES 9 km first, with GFS, Canadian GEM and DWD ICON for agreement. Snow on the ground comes from NOAA's [National Snow Analysis](https://www.nohrsc.noaa.gov/nsa/) map service. Town names and positions are from [GeoNames](https://www.geonames.org/) (CC BY 4.0), via the `all-the-cities` package. Open-Meteo's free API is for non-commercial use. Alerts come from the US [National Weather Service](https://www.weather.gov/).
 
 Saved spots stay in the browser on the device. The only thing sent anywhere is each spot's latitude and longitude, which go to the services above to fetch its forecast.
+
+## Versions and privacy
+
+What changed in each version is in [CHANGELOG.md](CHANGELOG.md); the app shows its version at the bottom of the page. The privacy policy is [privacy.html](https://dbpeterson320.github.io/snow-outlook/privacy.html).

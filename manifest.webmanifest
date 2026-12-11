@@ -1,7 +1,11 @@
 {
+  "id": "./",
   "name": "Snow Outlook",
   "short_name": "Snow Outlook",
   "description": "Snow totals for the next 24 hours, 3 days and 7 days at the places you ride and ski.",
+  "lang": "en-US",
+  "dir": "ltr",
+  "categories": ["weather", "sports", "travel"],
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
