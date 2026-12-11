@@ -1,0 +1,45 @@
+# Changelog
+
+Every change to Snow Outlook is listed here, newest first. Version numbers follow [Semantic Versioning](https://semver.org/): the first number goes up for a big redesign, the middle number for a new feature, the last number for a fix. The version shown at the bottom of the app matches the newest entry below.
+
+## [Unreleased]
+
+Nothing yet.
+
+## [2.1.0] - 2026-12-11
+
+### Added
+- The week's snowiest day in the 10-day list now says "Snowiest day this week" in orange at the start of its note line, so the orange bar explains itself.
+- A version number, a link to this changelog and a link to the privacy policy at the bottom of the app.
+- A privacy policy page (`privacy.html`), needed for an app store listing.
+- App details the stores read from the web app manifest: an app id, language and categories.
+
+### Changed
+- Small orange text uses a slightly darker orange in light mode so it is easier to read.
+
+## [2.0.1] - 2026-12-11
+
+### Fixed
+- If the forecast service has a brief hiccup, the app quietly tries once more before showing an error.
+- Model ranges round the same way everywhere, so a range never reads like "1.9–2 in".
+
+## [2.0.0] - 2026-12-10
+
+### Added
+- Forecasts lead with the ECMWF model (the European model Windy shows first), with GFS, Canadian GEM and DWD ICON checked alongside it to show how much they agree: high, medium or low confidence.
+- Snow on the ground from NOAA's National Snow Analysis (lower 48).
+- Best direction to ride: nearby towns within 25, 50 or 75 miles, ranked by snow on the ground plus recent and coming snow.
+
+## [1.0.0] - 2026-12-10
+
+### Added
+- First release: a free snow forecast for saved spots, from Open-Meteo.
+- 24-hour, 3-day and 7-day snow totals side by side, a 10-day outlook and hour-by-hour snow and temperature for the next 48 hours.
+- Wind chill, gusts and active National Weather Service alerts (US).
+- Installs to a phone's home screen and reopens without signal, showing the last forecast it loaded.
+
+[Unreleased]: https://github.com/dbpeterson320/snow-outlook/compare/v2.1.0...HEAD
+[2.1.0]: https://github.com/dbpeterson320/snow-outlook/compare/v2.0.1...v2.1.0
+[2.0.1]: https://github.com/dbpeterson320/snow-outlook/compare/v2.0.0...v2.0.1
+[2.0.0]: https://github.com/dbpeterson320/snow-outlook/compare/v1.0.0...v2.0.0
+[1.0.0]: https://github.com/dbpeterson320/snow-outlook/releases/tag/v1.0.0
