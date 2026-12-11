@@ -2,7 +2,7 @@
 
 Every change to Snow Outlook is listed here, newest first. Version numbers follow [Semantic Versioning](https://semver.org/): the first number goes up for a big redesign, the middle number for a new feature, the last number for a fix. The version shown at the bottom of the app matches the newest entry below.
 
-## [Unreleased]
+## Unreleased
 
 Nothing yet.
 
@@ -38,8 +38,7 @@ Nothing yet.
 - Wind chill, gusts and active National Weather Service alerts (US).
 - Installs to a phone's home screen and reopens without signal, showing the last forecast it loaded.
 
-[Unreleased]: https://github.com/dbpeterson320/snow-outlook/compare/v2.1.0...HEAD
-[2.1.0]: https://github.com/dbpeterson320/snow-outlook/compare/v2.0.1...v2.1.0
-[2.0.1]: https://github.com/dbpeterson320/snow-outlook/compare/v2.0.0...v2.0.1
-[2.0.0]: https://github.com/dbpeterson320/snow-outlook/compare/v1.0.0...v2.0.0
-[1.0.0]: https://github.com/dbpeterson320/snow-outlook/releases/tag/v1.0.0
+[2.1.0]: https://github.com/dbpeterson320/snow-outlook/pull/2
+[2.0.1]: https://github.com/dbpeterson320/snow-outlook/commit/a36ebcc
+[2.0.0]: https://github.com/dbpeterson320/snow-outlook/commit/03b2577
+[1.0.0]: https://github.com/dbpeterson320/snow-outlook/commit/eee73a8
