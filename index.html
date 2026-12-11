@@ -391,7 +391,7 @@ main h2{font-size:1.45rem;margin-bottom:.5rem}
     return { lo: lo, hi: hi, n: vals.length, level: level };
   }
   function fmtRange(a) {
-    function r(v) { return v < 0.05 ? '0' : v < 2 ? v.toFixed(1) : String(Math.round(v)); }
+    function r(v) { return v < 0.05 ? '0' : v < 1.95 ? v.toFixed(1) : String(Math.round(v)); }
     var lo = r(a.lo), hi = r(a.hi);
     return (lo === hi ? hi : lo + '–' + hi) + ' in';
   }
@@ -539,7 +539,10 @@ main h2{font-size:1.45rem;margin-bottom:.5rem}
     var st = state[s.id] || (state[s.id] = {});
     st.loading = true;
     loadGround(s, force);
-    return getJSON(forecastUrl(s)).then(function (raw) {
+    // one quiet retry, so a brief hiccup at the forecast service doesn't show an error
+    return getJSON(forecastUrl(s)).catch(function () {
+      return new Promise(function (res) { setTimeout(res, 2500 + Math.random() * 2000); }).then(function () { return getJSON(forecastUrl(s)); });
+    }).then(function (raw) {
       if (!raw || raw.error || !raw.hourly || !raw.daily) throw new Error('bad response');
       raw = fold(raw);
       st.raw = raw; st.fetchedAt = Date.now(); st.error = false;
