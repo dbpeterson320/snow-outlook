@@ -44,6 +44,7 @@ Nothing yet.
 - Wind chill, gusts and active National Weather Service alerts (US).
 - Installs to a phone's home screen and reopens without signal, showing the last forecast it loaded.
 
+[2.1.1]: https://github.com/dbpeterson320/snow-outlook/pull/3
 [2.1.0]: https://github.com/dbpeterson320/snow-outlook/pull/2
 [2.0.1]: https://github.com/dbpeterson320/snow-outlook/commit/a36ebcc
 [2.0.0]: https://github.com/dbpeterson320/snow-outlook/commit/03b2577
