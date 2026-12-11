@@ -1,18 +1,43 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
 }
 
+// The upload key never lives in this repository. Point SNOW_OUTLOOK_KEYSTORE_PROPERTIES
+// at a keystore.properties file (storeFile, storePassword, keyAlias, keyPassword)
+// kept somewhere private, then run ./gradlew bundleRelease.
+val keyProps = System.getenv("SNOW_OUTLOOK_KEYSTORE_PROPERTIES")
+    ?.let { file(it) }?.takeIf { it.exists() }
+    ?.let { f -> Properties().apply { f.inputStream().use { load(it) } } }
+
 android {
     namespace = "io.github.dbpeterson320.snowoutlook"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "io.github.dbpeterson320.snowoutlook"
         minSdk = 26
-        targetSdk = 35
-        versionCode = 2
-        versionName = "1.1-widgets"
+        targetSdk = 36
+        versionCode = 3
+        versionName = "2.2.0"
+    }
+
+    signingConfigs {
+        if (keyProps != null) create("upload") {
+            storeFile = file(keyProps.getProperty("storeFile"))
+            storePassword = keyProps.getProperty("storePassword")
+            keyAlias = keyProps.getProperty("keyAlias")
+            keyPassword = keyProps.getProperty("keyPassword")
+        }
+    }
+
+    buildTypes {
+        release {
+            isMinifyEnabled = false
+            if (keyProps != null) signingConfig = signingConfigs.getByName("upload")
+        }
     }
 
     compileOptions {

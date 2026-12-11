@@ -6,9 +6,10 @@ Every change to Snow Outlook is listed here, newest first. Version numbers follo
 
 Nothing yet.
 
-## [2.1.1] - 2026-12-11
+## [2.2.0] - 2026-12-11
 
 ### Added
+- An Android app for Google Play: Snow Outlook full-screen, plus eight home-screen widgets (next 24 hours, tonight and tomorrow, a 7-day strip, your spots, best direction, snow on the ground, next snow and winter alerts).
 - Screenshots in the app details your phone and app stores read when you install Snow Outlook.
 - The privacy policy now covers the Android app and its home-screen widgets.
 
@@ -44,7 +45,7 @@ Nothing yet.
 - Wind chill, gusts and active National Weather Service alerts (US).
 - Installs to a phone's home screen and reopens without signal, showing the last forecast it loaded.
 
-[2.1.1]: https://github.com/dbpeterson320/snow-outlook/pull/3
+[2.2.0]: https://github.com/dbpeterson320/snow-outlook/pull/3
 [2.1.0]: https://github.com/dbpeterson320/snow-outlook/pull/2
 [2.0.1]: https://github.com/dbpeterson320/snow-outlook/commit/a36ebcc
 [2.0.0]: https://github.com/dbpeterson320/snow-outlook/commit/03b2577

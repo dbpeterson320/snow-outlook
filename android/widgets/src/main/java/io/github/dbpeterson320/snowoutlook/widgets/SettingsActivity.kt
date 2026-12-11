@@ -79,7 +79,8 @@ class SettingsActivity : Activity() {
             }
         }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = px(24) })
 
-        setContentView(ScrollView(this).apply { setBackgroundColor(navy); addView(root) })
+        // Android 15+ draws apps under the status and navigation bars; keep the content clear of them.
+        setContentView(ScrollView(this).apply { setBackgroundColor(navy); fitsSystemWindows = true; addView(root) })
         drawList(); drawRadius()
     }
 
