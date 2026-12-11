@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:minWidth="110dp" android:minHeight="40dp"
+    android:minResizeWidth="40dp" android:minResizeHeight="40dp"
+    android:targetCellWidth="2" android:targetCellHeight="1"
+    android:resizeMode="horizontal|vertical" android:widgetCategory="home_screen"
+    android:updatePeriodMillis="1800000"
+    android:initialLayout="@layout/w_ground"
+    android:previewLayout="@layout/w_ground"
+    android:configure="io.github.dbpeterson320.snowoutlook.widgets.SettingsActivity"
+    android:widgetFeatures="configuration_optional"
+    android:description="@string/w_ground_desc" />

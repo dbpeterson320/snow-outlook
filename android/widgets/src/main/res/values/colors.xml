@@ -1,0 +1,9 @@
+<resources>
+    <!-- Snow Outlook's dusk band, the same colors as the website -->
+    <color name="w_bg">#10243A</color>
+    <color name="w_ink">#F2F5F9</color>
+    <color name="w_muted">#A9BBD0</color>
+    <color name="w_flake">#9DBDE2</color>
+    <color name="w_blaze">#E8590C</color>
+    <color name="w_rule">#2E4258</color>
+</resources>
