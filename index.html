@@ -116,6 +116,10 @@ main h2{font-size:1.45rem;margin-bottom:.5rem}
 .alert{margin-top:1.1rem;padding:.75rem .95rem;background:var(--drift);border-left:5px solid var(--blaze)}
 .alert strong{font-family:var(--condensed);font-size:1.2rem;font-weight:600}
 .alert p{font-size:.92rem;color:var(--slate)}
+.alert details{margin-top:.35rem}
+.alert summary{cursor:pointer;font-size:.92rem;font-weight:600;color:var(--blaze-ink)}
+.alert details p{margin-top:.45rem}
+.alert p.issued{font-size:.8rem;margin-top:.45rem}
 
 .days{list-style:none;margin:0;padding:0}
 .day{display:grid;grid-template-columns:3.3rem 1fr 3.5rem 4.9rem;column-gap:.6rem;align-items:center;padding:.65rem 0;border-top:1px solid var(--shadow)}
@@ -210,8 +214,8 @@ main h2{font-size:1.45rem;margin-bottom:.5rem}
 </main>
 
 <footer class="wrap foot">
-  <p id="source">Snow amounts lead with the ECMWF model (the European forecast, the one Windy shows first). The GFS (US), Canadian and ICON (German) models are checked alongside it to show how much they agree. All four come from <a href="https://open-meteo.com/">Open-Meteo</a> (weather data by Open-Meteo.com, CC BY 4.0). Snow on the ground comes from NOAA’s daily <a href="https://www.nohrsc.noaa.gov/nsa/">National Snow Analysis</a>, which blends weather-station and satellite reports with a snow model; outside the lower 48 it’s a model estimate. Alerts come from the US <a href="https://www.weather.gov/">National Weather Service</a>. Town names and places are from <a href="https://www.geonames.org/">GeoNames</a> (CC BY 4.0). Snow totals more than a week out change a lot, so treat them as an outlook.</p>
-  <p class="ver">Snow Outlook 2.2.1 · <a href="https://github.com/dbpeterson320/snow-outlook/blob/main/CHANGELOG.md">What’s new</a> · <a href="privacy.html">Privacy</a></p>
+  <p id="source">In the US, snow amounts come from the National Weather Service forecast for as far ahead as it goes, usually the next few days. Its forecasters start from the models and adjust for things like warm ground, so it matches local forecasts. After that, and outside the US, snow amounts are the average of four weather models: ECMWF (the European model Windy shows first), GFS (US), Canadian and ICON (German). How far apart those four are sets the confidence. The models come from <a href="https://open-meteo.com/">Open-Meteo</a> (weather data by Open-Meteo.com, CC BY 4.0). Snow on the ground comes from NOAA’s daily <a href="https://www.nohrsc.noaa.gov/nsa/">National Snow Analysis</a>, which blends weather-station and satellite reports with a snow model; outside the lower 48 it’s a model estimate. Alerts come from the US <a href="https://www.weather.gov/">National Weather Service</a>. Town names and places are from <a href="https://www.geonames.org/">GeoNames</a> (CC BY 4.0). Snow totals more than a week out change a lot, so treat them as an outlook.</p>
+  <p class="ver">Snow Outlook 2.3.0 · <a href="https://github.com/dbpeterson320/snow-outlook/blob/main/CHANGELOG.md">What’s new</a> · <a href="privacy.html">Privacy</a></p>
 </footer>
 
 <script>
@@ -400,6 +404,21 @@ main h2{font-size:1.45rem;margin-bottom:.5rem}
     return (lo === hi ? hi : lo + '–' + hi) + ' in';
   }
 
+  // The words follow the amount shown, so "Heavy snow" never sits next to a small number.
+  var SNOW_CODES = { 71: 1, 73: 1, 75: 1, 77: 1, 85: 1, 86: 1 };
+  function snowWords(code, inches) {
+    if (typeof code !== 'number' || !SNOW_CODES[code] || inches == null) return wx(code);
+    if (inches < 0.1) return 'Flurries';
+    if (inches < 1) return 'Light snow';
+    if (inches < 4) return 'Snow';
+    return 'Heavy snow';
+  }
+  // A spot's local hour stamp ("2026-12-12T10:00") as a UTC time, and the local day its hour belongs to.
+  function stampUTC(t, off) { return Date.UTC(+t.slice(0, 4), +t.slice(5, 7) - 1, +t.slice(8, 10), +t.slice(11, 13)) - off * 1000; }
+  function hourDay(t) {   // each hourly value covers the hour before its timestamp
+    return new Date(Date.UTC(+t.slice(0, 4), +t.slice(5, 7) - 1, +t.slice(8, 10), +t.slice(11, 13)) - 3600000).toISOString().slice(0, 10);
+  }
+
   /* ---------- turn an API response into what the page shows ---------- */
   function build(raw) {
     raw = fold(raw);
@@ -407,7 +426,24 @@ main h2{font-size:1.45rem;margin-bottom:.5rem}
     var hu = raw.hourly_units || {}, du = raw.daily_units || {};
     var times = h.time || [];
     var snowK = toInches(hu.snowfall), depthK = toInches(hu.snow_depth || 'm'), daySnowK = toInches(du.snowfall_sum);
-    var snow = (h.snowfall || []).map(function (v) { return v == null ? 0 : v * snowK; });
+    var mh = raw.models && raw.models.hourly, md = raw.models && raw.models.daily;
+    // Snow each hour: the National Weather Service forecast where it has one (US), since forecasters adjust
+    // the models for things like warm ground. Everywhere else, the average of the four models, which swings
+    // far less from run to run than any one model.
+    var off = raw.utc_offset_seconds || 0, nws = raw.nws, how = [];
+    var snow = times.map(function (t, i) {
+      if (nws && Array.isArray(nws.inches)) {
+        var b = Math.round((stampUTC(t, off) - 3600000 - nws.from) / 3600000);
+        if (b >= 0 && b < nws.inches.length && nws.inches[b] != null) { how[i] = 'nws'; return nws.inches[b]; }
+      }
+      if (mh) {
+        var s = 0, n = 0;
+        MODELS.forEach(function (M) { var a = mh[M.id]; if (Array.isArray(a) && a[i] != null) { s += a[i]; n++; } });
+        if (n) { how[i] = 'models'; return s / n * snowK; }
+      }
+      var v = h.snowfall && h.snowfall[i];
+      return v == null ? 0 : v * snowK;
+    });
 
     // "now" on the spot's own clock, as YYYY-MM-DDTHH, to find our place in the hourly list
     var localNow = new Date(Date.now() + (raw.utc_offset_seconds || 0) * 1000).toISOString().slice(0, 13);
@@ -422,18 +458,32 @@ main h2{font-size:1.45rem;margin-bottom:.5rem}
     }
 
     // 7-day total split into the days it falls on. Each hourly value covers the hour before its timestamp.
-    var layers = [], byDay = {}, end7 = Math.min(times.length - 1, idx + 168);
+    var layers = [], byDay = {}, end7 = Math.min(times.length - 1, idx + 168), lastNws = -1;
     for (i = idx + 1; i <= end7; i++) {
-      var t = times[i];
-      var day = new Date(Date.UTC(+t.slice(0, 4), +t.slice(5, 7) - 1, +t.slice(8, 10), +t.slice(11, 13)) - 3600000).toISOString().slice(0, 10);
+      var day = hourDay(times[i]);
       if (!(day in byDay)) { byDay[day] = layers.length; layers.push({ day: day, inches: 0 }); }
       layers[byDay[day]].inches += snow[i];
+      if (how[i] === 'nws') lastNws = i;
+    }
+
+    // whole-day totals from the same hourly snow, so the 10-day list agrees with the totals up top
+    var dayTotals = {};
+    if (mh) times.forEach(function (t, j) {
+      var dd = hourDay(t), x = dayTotals[dd] || (dayTotals[dd] = { s: 0, n: 0 });
+      x.s += snow[j]; x.n++;
+    });
+
+    // where the snow amounts come from, in words for the status line
+    var lead = '';
+    if (mh) {
+      if (lastNws < 0) lead = 'Snow amounts: the average of ' + MODELS.length + ' weather models.';
+      else if (lastNws >= end7 - 1) lead = 'Snow amounts: National Weather Service.';
+      else lead = 'Snow amounts: National Weather Service through ' + weekday(hourDay(times[lastNws])) + ', then the average of ' + MODELS.length + ' weather models.';
     }
 
     var depth = (h.snow_depth && h.snow_depth[idx] != null) ? h.snow_depth[idx] * depthK : null;
 
     // each model's own total over the same hours, to show how much they agree
-    var mh = raw.models && raw.models.hourly, md = raw.models && raw.models.daily;
     function modelSums(hours) {
       if (!mh) return [];
       var end = Math.min(times.length - 1, idx + hours), out = [];
@@ -449,7 +499,8 @@ main h2{font-size:1.45rem;margin-bottom:.5rem}
     var next72 = sumNext(72);
 
     var days = (d.time || []).map(function (day, n) {
-      var snowAmt = (d.snowfall_sum && d.snowfall_sum[n] != null) ? d.snowfall_sum[n] * daySnowK : 0;
+      var x = dayTotals[day];
+      var snowAmt = (x && x.n >= 20) ? x.s : (d.snowfall_sum && d.snowfall_sum[n] != null) ? d.snowfall_sum[n] * daySnowK : 0;
       var per = md ? MODELS.map(function (M) { var a = md[M.id]; return Array.isArray(a) && a[n] != null ? a[n] * daySnowK : null; }) : [];
       return {
         day: day,
@@ -470,7 +521,7 @@ main h2{font-size:1.45rem;margin-bottom:.5rem}
     }
 
     return {
-      next24: sumNext(24), next72: next72, next7d: sumNext(168), agree72: agreement(modelSums(72), next72), lead: raw.lead || '',
+      next24: sumNext(24), next72: next72, next7d: sumNext(168), agree72: agreement(modelSums(72), next72), lead: lead,
       layers: layers, depth: depth, days: days, hours: hours,
       now: { temp: c.temperature_2m, feels: c.apparent_temperature, code: c.weather_code, wind: c.wind_speed_10m, gust: c.wind_gusts_10m }
     };
@@ -538,30 +589,113 @@ main h2{font-size:1.45rem;margin-bottom:.5rem}
     }).catch(function () { /* keep the last reading, or fall back to the model estimate */ }).then(render);
   }
 
+  /* ---------- the National Weather Service's snow forecast (US) ---------- */
+  var GRID_KEY = 'snowOutlook.nwsGrid.v1';
+  var NWS_KEEP_MS = 6 * 60 * 60 * 1000;   // if a refresh can't reach it, keep the last NWS forecast this long
+  var grids = store.get(GRID_KEY) || {};  // "lat,lon" -> the spot's NWS forecast-grid address
+  function isoHours(s) {   // "PT6H", "P1DT3H" -> milliseconds
+    var m = String(s || '').match(/^P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?)?$/);
+    return m ? ((+m[1] || 0) * 24 + (+m[2] || 0) + (+m[3] || 0) / 60) * 3600000 : 0;
+  }
+  function fetchNwsSnow(s) {
+    if (!inUS(s)) return Promise.resolve(null);
+    var key = s.lat.toFixed(4) + ',' + s.lon.toFixed(4), known = grids[key];
+    var grid = known ? Promise.resolve(known) : getJSON('https://api.weather.gov/points/' + key, 12000).then(function (j) {
+      var u = j && j.properties && j.properties.forecastGridData;
+      if (typeof u !== 'string' || u.indexOf('https://api.weather.gov/') !== 0) throw new Error('no grid');
+      grids[key] = u; store.set(GRID_KEY, grids);
+      return u;
+    });
+    return grid.then(function (u) { return getJSON(u, 15000); }).then(function (j) {
+      var sa = j && j.properties && j.properties.snowfallAmount, uom = String((sa && sa.uom) || '');
+      var k = /cm$/.test(uom) ? 1 / 2.54 : /in$/.test(uom) ? 1 : 1 / 25.4;   // NWS sends millimeters
+      var parts = [];
+      ((sa && Array.isArray(sa.values)) ? sa.values : []).forEach(function (v) {
+        var t = String((v && v.validTime) || '').split('/'), start = Date.parse(t[0]), dur = isoHours(t[1]);
+        if (isFinite(start) && dur > 0 && v.value != null && isFinite(v.value)) parts.push({ start: start, end: start + dur, inches: Math.max(0, v.value) * k });
+      });
+      if (!parts.length) return null;
+      // spread each forecast period evenly over its hours
+      var from = Math.floor(Math.min.apply(null, parts.map(function (p) { return p.start; })) / 3600000) * 3600000;
+      var to = Math.max.apply(null, parts.map(function (p) { return p.end; }));
+      var inches = [], b;
+      for (b = 0; from + b * 3600000 < to; b++) inches.push(null);
+      parts.forEach(function (p) {
+        for (var x = Math.floor((p.start - from) / 3600000); x < inches.length && from + x * 3600000 < p.end; x++) {
+          var lap = Math.min(p.end, from + (x + 1) * 3600000) - Math.max(p.start, from + x * 3600000);
+          if (lap > 0) inches[x] = (inches[x] || 0) + p.inches * lap / (p.end - p.start);
+        }
+      });
+      return { from: from, inches: inches, at: Date.now() };
+    }).catch(function (e) {
+      if (known) { delete grids[key]; store.set(GRID_KEY, grids); }   // look the grid up again next time
+      throw e;
+    });
+  }
+
+  // When the 7-day total moved a lot since you last looked, say so instead of silently swapping numbers.
+  var SEEN_KEY = 'snowOutlook.seen.v1';
+  var seen = store.get(SEEN_KEY) || {};   // id -> { v: 7-day total, at }
+  function noteChange(s, st) {
+    var v = build(st.raw).next7d, prev = seen[s.id], age = prev ? Date.now() - prev.at : Infinity;
+    st.change = null;
+    if (prev && age > 45 * 60000 && age < 36 * 3600000) {
+      var diff = v - prev.v;
+      if (Math.abs(diff) >= 0.5 && Math.abs(diff) >= 0.3 * Math.max(prev.v, v)) st.change = { from: prev.v, at: prev.at, up: diff > 0 };
+    }
+    if (age > 45 * 60000) { seen[s.id] = { v: v, at: Date.now() }; store.set(SEEN_KEY, seen); }
+  }
+
   function loadSpot(s, force) {
     if (src === 'accuweather') return awLoadSpot(s, force);
     var st = state[s.id] || (state[s.id] = {});
     st.loading = true;
     loadGround(s, force);
+    var nwsCall = fetchNwsSnow(s).catch(function () { return null; });
     // one quiet retry, so a brief hiccup at the forecast service doesn't show an error
     return getJSON(forecastUrl(s)).catch(function () {
       return new Promise(function (res) { setTimeout(res, 2500 + Math.random() * 2000); }).then(function () { return getJSON(forecastUrl(s)); });
     }).then(function (raw) {
       if (!raw || raw.error || !raw.hourly || !raw.daily) throw new Error('bad response');
       raw = fold(raw);
-      st.raw = raw; st.fetchedAt = Date.now(); st.error = false;
-      cache[s.id] = { raw: raw, fetchedAt: st.fetchedAt };
-      store.set(CACHE_KEY, cache);
+      return nwsCall.then(function (nws) {
+        var old = cache[s.id] && cache[s.id].raw && cache[s.id].raw.nws;
+        if (!nws && old && Date.now() - old.at < NWS_KEEP_MS) nws = old;
+        raw.nws = nws || null;
+        st.raw = raw; st.fetchedAt = Date.now(); st.error = false;
+        cache[s.id] = { raw: raw, fetchedAt: st.fetchedAt };
+        store.set(CACHE_KEY, cache);
+        noteChange(s, st);
+      });
     }).catch(function () { st.error = true; }).then(function () { st.loading = false; render(); });
   }
   function inUS(s) { return s.lat > 17 && s.lat < 72 && s.lon > -180 && s.lon < -64; }
+  // NWS alert text comes hard-wrapped, with "* WHAT..." style headings; turn it into plain paragraphs.
+  function sentenceCase(s) { return s.charAt(0).toUpperCase() + s.slice(1).toLowerCase(); }
+  function alertParas(t) {
+    return String(t || '').replace(/\r/g, '').split(/\n\s*\n/).map(function (p) {
+      p = p.replace(/\s*\n\s*/g, ' ').trim();
+      var m = p.match(/^\*\s*([A-Z][A-Z \/]*?)\.\.\.\s*([\s\S]*)$/);
+      if (m) return sentenceCase(m[1].trim()) + ': ' + m[2];
+      if (/^\.\.\.[\s\S]*\.\.\.$/.test(p) && p === p.toUpperCase()) return sentenceCase(p.replace(/^\.+|\.+$/g, '').trim()) + '.';
+      return p;
+    }).filter(Boolean);
+  }
+  function alertSummary(p) {   // the first paragraph, kept short
+    if (p.length <= 230) return p;
+    var cut = -1, re = /[.!?](?=\s+[A-Z])/g, m;
+    while ((m = re.exec(p)) && m.index < 230) if (m.index > 60 && !/\b(St|Mt|Ft|Pt)$/.test(p.slice(0, m.index))) cut = m.index + 1;
+    return cut > 0 ? p.slice(0, cut) : p.slice(0, 227).replace(/\s+\S*$/, '') + '…';
+  }
   function loadAlerts(s) {
     if (src === 'accuweather') { render(); return Promise.resolve(); }   // alerts arrive with the forecast
     var st = state[s.id] || (state[s.id] = {});
     if (!inUS(s)) { st.alerts = []; return Promise.resolve(); }
     return getJSON('https://api.weather.gov/alerts/active?point=' + s.lat.toFixed(4) + ',' + s.lon.toFixed(4), 12000).then(function (j) {
       st.alerts = ((j && j.features) || []).map(function (f) { return f && f.properties; }).filter(Boolean).map(function (p) {
-        return { event: String(p.event || 'Weather alert'), headline: String(p.headline || '') };
+        var text = alertParas(p.description), summary = alertSummary(text[0] || '');
+        return { event: String(p.event || 'Weather alert'), headline: String(p.headline || ''), summary: summary,
+          more: (summary === text[0] ? text.slice(1) : text).concat(alertParas(p.instruction)) };
       });
     }).catch(function () { st.alerts = null; }).then(render);
   }
@@ -1107,6 +1241,12 @@ main h2{font-size:1.45rem;margin-bottom:.5rem}
         ? 'All ' + a.n + ' weather models agree: little or no snow in the next 3 days.'
         : (a.level === 'high' ? 'High' : a.level === 'medium' ? 'Medium' : 'Low') + ' confidence. The ' + a.n + ' weather models say ' + fmtRange(a) + ' for the next 3 days.' }));
     }
+    if (m.lead && !st.raw.src) hero.append(el('p', { class: 'conf', text: m.lead }));
+    if (st.change) {
+      var at = new Date(st.change.at), sameDay = at.toDateString() === new Date().toDateString();
+      hero.append(el('p', { class: 'conf', text: 'The 7-day total is ' + (st.change.up ? 'up' : 'down') + ' from ' + fmtIn(st.change.from) + ' in at ' +
+        (sameDay ? '' : at.toLocaleDateString('en-US', { weekday: 'short' }) + ' ') + clock(st.change.at) + '.' }));
+    }
 
     var n = m.now, bits = [];
     if (n.temp != null) bits.push('Right now it’s ' + fmtT(n.temp) + (n.feels != null ? ', feels like ' + fmtT(n.feels) : '') + '.');
@@ -1117,7 +1257,7 @@ main h2{font-size:1.45rem;margin-bottom:.5rem}
     var status = st.loading ? 'Updating…' :
       (st.error && src === 'accuweather') ? awErrorText(st.err)[0] + ' Showing the forecast from ' + clock(st.fetchedAt) + '.' :
       st.error ? 'Offline. Showing the forecast saved at ' + clock(st.fetchedAt) :
-      'Updated ' + clock(st.fetchedAt) + (st.raw.src ? ' from ' + st.raw.src : m.lead ? ', led by ' + m.lead : '');
+      'Updated ' + clock(st.fetchedAt) + (st.raw.src ? ' from ' + st.raw.src : '');
     hero.append(el('p', { class: 'meta' }, [
       el('span', { text: status }),
       spots.length > 1 ? el('button', { type: 'button', class: 'plain', text: removeArmed ? 'Tap again to remove' : 'Remove this spot', onclick: removeCurrent }) : null
@@ -1127,7 +1267,12 @@ main h2{font-size:1.45rem;margin-bottom:.5rem}
   function renderAlerts() {
     var box = clear($('alerts')), st = state[current().id] || {};
     (st.alerts || []).forEach(function (a) {
-      box.append(el('div', { class: 'alert', role: 'status' }, [el('strong', { text: a.event }), a.headline ? el('p', { text: a.headline }) : null]));
+      var more = a.more || [], issued = a.summary && a.headline ? el('p', { class: 'issued', text: a.headline }) : null;
+      box.append(el('div', { class: 'alert', role: 'status' }, [
+        el('strong', { text: a.event }),
+        el('p', { text: a.summary || a.headline || '' }),
+        more.length ? el('details', null, [el('summary', { text: 'Read the full statement' })].concat(more.map(function (t) { return el('p', { text: t }); }), issued ? [issued] : [])) : issued
+      ]));
     });
   }
 
@@ -1141,7 +1286,8 @@ main h2{font-size:1.45rem;margin-bottom:.5rem}
     m.days.forEach(function (d, i) {
       if (i === ROUGH_FROM_DAY) list.append(el('li', { class: 'roughnote', text: 'From here on it’s a rough outlook. These amounts often change.' }));
       var note = [];
-      if (wx(d.code)) note.push(wx(d.code));
+      var words = snowWords(d.code, d.snow);
+      if (words) note.push(words);
       if (d.gust != null && d.gust >= 20) note.push('gusts to ' + Math.round(d.gust) + ' mph');
       var noteText = note.join(', ');
       if (noteText) noteText += '.';

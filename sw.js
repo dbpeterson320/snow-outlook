@@ -1,6 +1,6 @@
 // Keeps the app's own files on the device so it opens without signal.
 // Forecast requests are left alone: the page saves its last forecast itself.
-const CACHE = 'snow-outlook-v6';
+const CACHE = 'snow-outlook-v7';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './privacy.html', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png'];
 
 self.addEventListener('install', (event) => {

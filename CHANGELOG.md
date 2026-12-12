@@ -6,6 +6,19 @@ Every change to Snow Outlook is listed here, newest first. Version numbers follo
 
 Nothing yet.
 
+## [2.3.0] - 2026-12-12
+
+### Changed
+- In the US, snow amounts now come from the National Weather Service forecast for as far ahead as it goes, usually the next few days. Its forecasters adjust for things like warm ground, so the numbers line up with local forecasts and other weather apps instead of running high.
+- After that, and outside the US, snow amounts are the average of the four weather models rather than the European model alone, so they jump around much less each time you open the app.
+- The 10-day list adds up its days from the same hourly snow as the totals up top, so the two agree.
+- The day notes say "Flurries", "Light snow", "Snow" or "Heavy snow" to match the amount shown, so a small amount no longer says "Heavy snow".
+- The line under the forecast says where the snow amounts come from.
+
+### Added
+- Weather alerts show what they actually say, with a "Read the full statement" link, instead of only who issued them.
+- When the 7-day total moves a lot since you last looked, a line says what it was before, like "The 7-day total is down from 1.4 in at 10:31 AM."
+
 ## [2.2.1] - 2026-12-12
 
 ### Fixed
