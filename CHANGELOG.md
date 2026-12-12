@@ -6,6 +6,12 @@ Every change to Snow Outlook is listed here, newest first. Version numbers follo
 
 Nothing yet.
 
+## [2.2.1] - 2026-12-12
+
+### Fixed
+- The Android app's icon now fills the round, squircle or rounded-square shape your phone uses, the same way the installed web app's icon does, instead of sitting small on a white circle.
+- The privacy policy now matches what the app does: your saved list stays on your phone but each place's position goes out to fetch its forecast, town searches on the widget spots screen go to Open-Meteo, GitHub serves the app, and Android's own Google backup may include the widgets' spot list.
+
 ## [2.2.0] - 2026-12-11
 
 ### Added
@@ -45,6 +51,7 @@ Nothing yet.
 - Wind chill, gusts and active National Weather Service alerts (US).
 - Installs to a phone's home screen and reopens without signal, showing the last forecast it loaded.
 
+[2.2.1]: https://github.com/dbpeterson320/snow-outlook/pulls
 [2.2.0]: https://github.com/dbpeterson320/snow-outlook/pull/3
 [2.1.0]: https://github.com/dbpeterson320/snow-outlook/pull/2
 [2.0.1]: https://github.com/dbpeterson320/snow-outlook/commit/a36ebcc
