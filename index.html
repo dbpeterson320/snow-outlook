@@ -215,7 +215,7 @@ main h2{font-size:1.45rem;margin-bottom:.5rem}
 
 <footer class="wrap foot">
   <p id="source">In the US, snow amounts come from the National Weather Service forecast for as far ahead as it goes, usually the next few days. Its forecasters start from the models and adjust for things like warm ground, so it matches local forecasts. After that, and outside the US, snow amounts are the average of four weather models: ECMWF (the European model Windy shows first), GFS (US), Canadian and ICON (German). How far apart those four are sets the confidence. The models come from <a href="https://open-meteo.com/">Open-Meteo</a> (weather data by Open-Meteo.com, CC BY 4.0). Snow on the ground comes from NOAA’s daily <a href="https://www.nohrsc.noaa.gov/nsa/">National Snow Analysis</a>, which blends weather-station and satellite reports with a snow model; outside the lower 48 it’s a model estimate. Alerts come from the US <a href="https://www.weather.gov/">National Weather Service</a>. Town names and places are from <a href="https://www.geonames.org/">GeoNames</a> (CC BY 4.0). Snow totals more than a week out change a lot, so treat them as an outlook.</p>
-  <p class="ver">Snow Outlook 2.3.0 · <a href="https://github.com/dbpeterson320/snow-outlook/blob/main/CHANGELOG.md">What’s new</a> · <a href="privacy.html">Privacy</a></p>
+  <p class="ver">Snow Outlook 2.3.1 · <a href="https://github.com/dbpeterson320/snow-outlook/blob/main/CHANGELOG.md">What’s new</a> · <a href="privacy.html">Privacy</a></p>
 </footer>
 
 <script>
@@ -474,11 +474,16 @@ main h2{font-size:1.45rem;margin-bottom:.5rem}
     });
 
     // where the snow amounts come from, in words for the status line
-    var lead = '';
+    // says which days come from where, so it never reads as if the lines below disagree
+    var lead = '', nws72 = lastNws >= Math.min(end7, idx + 72) - 1;
     if (mh) {
-      if (lastNws < 0) lead = 'Snow amounts: the average of ' + MODELS.length + ' weather models.';
-      else if (lastNws >= end7 - 1) lead = 'Snow amounts: National Weather Service.';
-      else lead = 'Snow amounts: National Weather Service through ' + weekday(hourDay(times[lastNws])) + ', then the average of ' + MODELS.length + ' weather models.';
+      var avg = 'the average of ' + MODELS.length + ' weather models';
+      if (lastNws < 0) lead = 'Snow amounts for all 7 days: ' + avg + '.';
+      else if (lastNws >= end7 - 1) lead = 'Snow amounts for all 7 days: National Weather Service.';
+      else {
+        var nDays = Math.max(1, Math.round((lastNws - idx) / 24));
+        lead = 'Next ' + (nDays === 1 ? 'day' : nDays + ' days') + ' (through ' + weekday(hourDay(times[lastNws])) + '): National Weather Service. After that: ' + avg + '.';
+      }
     }
 
     var depth = (h.snow_depth && h.snow_depth[idx] != null) ? h.snow_depth[idx] * depthK : null;
@@ -521,7 +526,7 @@ main h2{font-size:1.45rem;margin-bottom:.5rem}
     }
 
     return {
-      next24: sumNext(24), next72: next72, next7d: sumNext(168), agree72: agreement(modelSums(72), next72), lead: lead,
+      next24: sumNext(24), next72: next72, next7d: sumNext(168), nws72: nws72, agree72: agreement(modelSums(72), next72), lead: lead,
       layers: layers, depth: depth, days: days, hours: hours,
       now: { temp: c.temperature_2m, feels: c.apparent_temperature, code: c.weather_code, wind: c.wind_speed_10m, gust: c.wind_gusts_10m }
     };
@@ -1235,13 +1240,14 @@ main h2{font-size:1.45rem;margin-bottom:.5rem}
       ])
     ]));
 
+    if (m.lead && !st.raw.src) hero.append(el('p', { class: 'conf', text: m.lead }));
     var a = m.agree72;
     if (a) {
       hero.append(el('p', { class: 'conf', text: a.hi < 0.3
         ? 'All ' + a.n + ' weather models agree: little or no snow in the next 3 days.'
-        : (a.level === 'high' ? 'High' : a.level === 'medium' ? 'Medium' : 'Low') + ' confidence. The ' + a.n + ' weather models say ' + fmtRange(a) + ' for the next 3 days.' }));
+        : (a.level === 'high' ? 'High' : a.level === 'medium' ? 'Medium' : 'Low') + ' confidence. For the next 3 days, the ' + a.n + ' weather models on their own say ' + fmtRange(a) +
+          (m.nws72 ? '; the amounts above use the National Weather Service for those days.' : '.') }));
     }
-    if (m.lead && !st.raw.src) hero.append(el('p', { class: 'conf', text: m.lead }));
     if (st.change) {
       var at = new Date(st.change.at), sameDay = at.toDateString() === new Date().toDateString();
       hero.append(el('p', { class: 'conf', text: 'The 7-day total is ' + (st.change.up ? 'up' : 'down') + ' from ' + fmtIn(st.change.from) + ' in at ' +

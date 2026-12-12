@@ -6,6 +6,12 @@ Every change to Snow Outlook is listed here, newest first. Version numbers follo
 
 Nothing yet.
 
+## [2.3.1] - 2026-12-12
+
+### Fixed
+- The line saying where snow amounts come from now says which days: for example "Next 3 days (through Tue): National Weather Service. After that: the average of 4 weather models." It no longer says only "National Weather Service" when the 7-day total also uses the models.
+- The confidence line says it's the weather models on their own, for the next 3 days, and that the amounts above use the National Weather Service for those days, so the two no longer read like they disagree.
+
 ## [2.3.0] - 2026-12-12
 
 ### Changed
