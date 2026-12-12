@@ -41,10 +41,12 @@ The file to upload to Play Console is `app/build/outputs/bundle/release/app-rele
 
 Losing the upload key isn't fatal with Play App Signing (Google holds the real signing key, and Play Console can reset an upload key), but it takes a request to Google and a few days.
 
-**The Dec 11, 2026 upload key is lost.** It was made in a cloud session and never saved anywhere else (checked Dec 12: not in Derek's Drive, not in any of his repositories). Nothing was uploaded to Play with it, so nothing is broken: make a new upload key, put it and its `keystore.properties` in the Drive folder above, rebuild, and put the new fingerprint here and in `dbpeterson320.github.io/.well-known/assetlinks.json`. Don't upload `snow-outlook-2.2.0.aab` from Drive: it's signed with the lost key, and Play would then expect that key for every update.
+The current upload key was made Dec 12, 2026 and saved straight away in the Drive folder above: `snow-outlook-upload.jks` and `keystore.properties` (password inside). The Drive copy was downloaded again and checked: same file, opens with that password. In `keystore.properties`, change `storeFile` to wherever you copy the `.jks` before building.
 
-Old upload key SHA-256 fingerprint (Dec 11, 2026, lost; replace once the new key exists):
-`B5:78:4F:52:00:B3:52:2D:9C:D9:0A:0F:8A:7E:44:0F:5F:70:3F:81:3E:69:E1:6C:EF:60:0A:CF:45:A3:26:A4`
+Upload key SHA-256 fingerprint (Dec 12, 2026):
+`11:58:97:A0:26:54:80:8B:4B:EF:21:38:E5:06:7F:BC:F4:62:28:B8:99:87:64:11:BC:AD:09:C8:69:9A:F3:FD`
+
+The first upload key (Dec 11, fingerprint starting `B5:78:4F`) was lost before anything was uploaded to Play, so nothing depends on it. `snow-outlook-2.2.0.aab` in the Drive folder is signed with that lost key: **don't upload it.** Upload `snow-outlook-2.2.1.aab`.
 
 ## App icon
 
@@ -62,4 +64,4 @@ Chrome hides its address bar only when the website vouches for the app. That mea
 
 - Not on the Play Store yet: Play Console account, closed test with 12 testers for 14 days, then production.
 - Not yet tried on a real phone at Android 16 target (the widget spots screen now keeps clear of the status bar; check it).
-- A new upload key and a 2.2.1 build (see "Release build" above). The adaptive icon was added Dec 12 in a session without the Android SDK, so it hasn't been built yet: run `./gradlew assembleDebug` once and look at the icon on a phone before the release build.
+- The adaptive icon builds (Dec 12, debug and release) but hasn't been seen on a phone yet. Install `snow-outlook-2.2.1.apk` from the Drive folder and look at the home-screen icon before the first Play upload.
