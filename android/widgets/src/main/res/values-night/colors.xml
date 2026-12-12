@@ -1,0 +1,9 @@
+<resources>
+    <!-- the website's dark-mode band -->
+    <color name="w_bg">#081320</color>
+    <color name="w_ink">#EAF0F7</color>
+    <color name="w_muted">#9DB0C6</color>
+    <color name="w_flake">#7FB2EA</color>
+    <color name="w_blaze">#FF8A3D</color>
+    <color name="w_rule">#1E3147</color>
+</resources>

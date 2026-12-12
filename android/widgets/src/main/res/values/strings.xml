@@ -1,0 +1,19 @@
+<resources>
+    <string name="settings_title">Snow widget spots</string>
+    <string name="w_next24_name">Next 24 h</string>
+    <string name="w_next24_desc">One big number: snow in the next 24 hours at home</string>
+    <string name="w_tonight_name">Tonight and tomorrow</string>
+    <string name="w_tonight_desc">Tonight and tomorrow, plus the week\'s snowiest day</string>
+    <string name="w_strip_name">7-day strip</string>
+    <string name="w_strip_desc">Seven little bars, the snowiest day in orange</string>
+    <string name="w_spots_name">My spots</string>
+    <string name="w_spots_desc">Your spots side by side, 24 hours and 3 days</string>
+    <string name="w_direction_name">Best direction to ride</string>
+    <string name="w_direction_desc">The top nearby town and which way it is from home</string>
+    <string name="w_ground_name">Snow on the ground</string>
+    <string name="w_ground_desc">Depth at home and your other spots, from NOAA</string>
+    <string name="w_nextsnow_name">Next snow</string>
+    <string name="w_nextsnow_desc">When the next snow comes, and how much</string>
+    <string name="w_alert_name">Winter alert</string>
+    <string name="w_alert_desc">Active National Weather Service alerts for home</string>
+</resources>

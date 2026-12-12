@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/root" style="@style/W.Root"
+    android:orientation="vertical" android:gravity="center" android:padding="6dp">
+    <TextView android:id="@+id/place" style="@style/W.Small" android:textSize="10sp" android:layout_width="wrap_content" android:layout_height="wrap_content" />
+    <TextView android:id="@+id/big" style="@style/W.Big" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="28sp" />
+    <TextView android:id="@+id/label" style="@style/W.Small" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="10sp" android:text="in · 24 h" />
+</LinearLayout>
