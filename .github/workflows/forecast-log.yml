@@ -1,0 +1,35 @@
+# Saves the snow forecasts for Glencoe, Brainerd and Duluth twice a day (tools/accuracy/log-forecasts.mjs),
+# so the National Weather Service forecast and the models can be scored against measured snow later.
+# Files go to the forecast-log branch, not main, so the live app isn't rebuilt each time.
+name: Forecast log
+on:
+  schedule:
+    - cron: "17 12 * * *"   # about 6 AM Central
+    - cron: "17 0 * * *"    # about 6 PM Central
+  workflow_dispatch: {}
+permissions:
+  contents: write
+concurrency: forecast-log
+jobs:
+  log:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with: { path: app }
+      - name: Check out the log branch (made on the first run)
+        run: |
+          git clone --depth 1 --branch forecast-log "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" log \
+            || (git init log && cd log && git checkout -b forecast-log && git remote add origin "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git")
+      - uses: actions/setup-node@v4
+        with: { node-version: "22" }
+      - name: Save today's forecasts
+        run: node app/tools/accuracy/log-forecasts.mjs log/forecasts
+      - name: Commit
+        run: |
+          cd log
+          git config user.name "forecast-log"
+          git config user.email "forecast-log@users.noreply.github.com"
+          git add forecasts
+          git commit -m "Forecasts $(date -u +%Y-%m-%dT%H)" || exit 0
+          git push origin forecast-log
