@@ -6,6 +6,7 @@
 // 7 days, the forecast snow in inches from the NWS and from each model, plus how many days ahead it was.
 import fs from 'node:fs';
 import path from 'node:path';
+import { KUCHERA_LEVELS, kucheraSnow } from './kuchera.mjs';
 
 const OUT = process.argv[2] || 'forecast-log';
 const PLACES = [
@@ -13,7 +14,8 @@ const PLACES = [
   { name: 'Brainerd', lat: 46.358, lon: -94.201 },
   { name: 'Duluth', lat: 46.783, lon: -92.107 },
 ];
-const MODELS = ['ecmwf_ifs', 'ecmwf_ifs025', 'gfs_seamless', 'gem_seamless', 'icon_seamless', 'best_match'];
+// ncep_nbm_conus = NOAA's National Blend of Models, the bias-corrected blend the NWS forecast starts from
+const MODELS = ['ncep_nbm_conus', 'ecmwf_ifs', 'ecmwf_ifs025', 'gfs_seamless', 'gem_seamless', 'icon_seamless', 'best_match'];
 const UA = { 'User-Agent': 'SnowOutlook accuracy log (github.com/dbpeterson320/snow-outlook)', Accept: 'application/geo+json, application/json' };
 
 async function getJSON(url) {
@@ -57,8 +59,14 @@ for (const p of PLACES) {
     days.forEach((d) => { (rec.days[d] = rec.days[d] || {}).nws = nwsInWindow(sa.values || [], k, stationWindow(d)); });
   } catch (e) { rec.nwsError = String(e.message || e); }
   try {
-    const j = await getJSON(`https://api.open-meteo.com/v1/forecast?latitude=${p.lat}&longitude=${p.lon}&hourly=snowfall&models=${MODELS.join(',')}&forecast_days=9&precipitation_unit=inch&timezone=GMT`);
-    for (const m of MODELS) { const arr = j.hourly['snowfall_' + m]; if (!arr) continue; days.forEach((d) => { (rec.days[d] = rec.days[d] || {})[m] = modelInWindow(j.hourly.time, arr, stationWindow(d)); }); }
+    const j = await getJSON(`https://api.open-meteo.com/v1/forecast?latitude=${p.lat}&longitude=${p.lon}&hourly=snowfall,${KUCHERA_LEVELS.join(',')}&models=${MODELS.join(',')}&forecast_days=9&precipitation_unit=inch&timezone=GMT`);
+    for (const m of MODELS) {
+      const arr = j.hourly['snowfall_' + m]; if (!arr) continue;
+      // the same snow at a Kuchera ratio, hour by hour, where the model has the temperatures to work it out
+      const lv = KUCHERA_LEVELS.map((v) => j.hourly[v + '_' + m] || []);
+      const ku = arr.map((x, i) => kucheraSnow(x, lv.map((a) => a[i])));
+      days.forEach((d) => { const o = (rec.days[d] = rec.days[d] || {}); o[m] = modelInWindow(j.hourly.time, arr, stationWindow(d)); o[m + '_kuchera'] = modelInWindow(j.hourly.time, ku, stationWindow(d)); });
+    }
   } catch (e) { rec.modelError = String(e.message || e); }
   days.forEach((d, i) => { (rec.days[d] = rec.days[d] || {}).lead = i + 1; });
   out.places[p.name] = rec;
