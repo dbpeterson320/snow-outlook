@@ -6,6 +6,15 @@ Every change to Snow Outlook is listed here, newest first. Version numbers follo
 
 Nothing yet.
 
+## [2.5.0] - 2026-12-14
+
+### Added
+- **My location** at the start of your spots. Tap it and the forecast is for where your phone is now. The phone asks once whether to allow it. The position is rounded to about 2 km, labeled with the nearest town ("Near Glencoe, Minnesota"), and never tracked in the background. When My location is showing, the app checks the position again when you open it, but only if location is already allowed.
+- If location isn't allowed, a short note says how to allow it, or to add a spot by name.
+
+### Changed
+- Privacy policy and store listing say when and how location is used.
+
 ## [2.4.0] - 2026-12-12
 
 ### Changed

@@ -61,6 +61,8 @@ h1{font-size:1.55rem;letter-spacing:.01em}
 .chip{flex:none;min-height:2.5rem;padding:.3rem .95rem;border-radius:999px;border:1.5px solid rgba(255,255,255,.38);background:transparent;white-space:nowrap}
 .chip[aria-current="true"]{background:var(--band-ink);border-color:var(--band-ink);color:#10243A;font-weight:600}
 .chip.adder{border-style:dashed}
+.chip.here::before{content:"";display:inline-block;width:.55rem;height:.55rem;margin-right:.4rem;border-radius:50%;border:2px solid currentColor;vertical-align:.02rem}
+.locmsg{margin:.5rem 0 0;font-size:.9rem;line-height:1.4}
 
 .add{margin-top:.7rem;padding:.9rem;border:1.5px solid var(--band-rule);border-radius:.5rem}
 .add label{display:block;margin-bottom:.4rem}
@@ -194,6 +196,7 @@ main h2{font-size:1.45rem;margin-bottom:.5rem}
       <button id="refresh" class="plain" type="button">Refresh</button>
     </div>
     <nav id="spots" class="spots" aria-label="Your spots"></nav>
+    <p id="locmsg" class="locmsg" role="status" hidden></p>
     <form id="add" class="add" hidden>
       <label for="q">Find a town or ZIP code</label>
       <div class="addrow">
@@ -216,7 +219,7 @@ main h2{font-size:1.45rem;margin-bottom:.5rem}
 
 <footer class="wrap foot">
   <p id="source">In the US, snow amounts come from the National Weather Service forecast for as far ahead as it goes, usually the next few days. Its forecasters start from the models and adjust for things like warm ground, so it matches local forecasts. After that, and outside the US, snow amounts are the average of four weather models: ECMWF (the European model Windy shows first), GFS (US), Canadian and ICON (German). How far apart those four are sets the confidence. The models come from <a href="https://open-meteo.com/">Open-Meteo</a> (weather data by Open-Meteo.com, CC BY 4.0). Snow on the ground comes from NOAA’s daily <a href="https://www.nohrsc.noaa.gov/nsa/">National Snow Analysis</a>, which blends weather-station and satellite reports with a snow model; outside the lower 48 it’s a model estimate. Alerts come from the US <a href="https://www.weather.gov/">National Weather Service</a>. Town names and places are from <a href="https://www.geonames.org/">GeoNames</a> (CC BY 4.0). Snow totals more than a week out change a lot, so treat them as an outlook.</p>
-  <p class="ver">Snow Outlook 2.4.0 · <a href="https://github.com/dbpeterson320/snow-outlook/blob/main/CHANGELOG.md">What’s new</a> · <a href="privacy.html">Privacy</a></p>
+  <p class="ver">Snow Outlook 2.5.0 · <a href="https://github.com/dbpeterson320/snow-outlook/blob/main/CHANGELOG.md">What’s new</a> · <a href="privacy.html">Privacy</a></p>
 </footer>
 
 <script>
@@ -840,8 +843,9 @@ main h2{font-size:1.45rem;margin-bottom:.5rem}
   }
   function awKeyFor(s) {
     if (typeof s.awKey === 'string' && s.awKey) return Promise.resolve(s.awKey);
-    var ab = stateAbbr(s.region);
-    return withRetry(function () { return awCall('widgets-search-claude', { query: s.name + (ab ? ', ' + ab : '') }); }).then(function (r) {
+    var ab = stateAbbr(s.here ? s.townState : s.region), q = s.here ? s.town : s.name;
+    if (!q) { var e0 = new Error('No town for this location yet'); e0.code = 'no_location'; return Promise.reject(e0); }
+    return withRetry(function () { return awCall('widgets-search-claude', { query: q + (ab ? ', ' + ab : '') }); }).then(function (r) {
       var hit = ((r && r.payload && r.payload.results) || []).filter(function (x) { return x && typeof x.locationKey === 'string'; })[0];
       if (!hit) { var e = new Error('No AccuWeather match'); e.code = 'no_location'; throw e; }
       s.awKey = hit.locationKey; saveSpots();
@@ -1160,13 +1164,76 @@ main h2{font-size:1.45rem;margin-bottom:.5rem}
     render();
   }
 
+  /* ---------- My location (Derek's ask, Dec 14, 2026) ----------
+     Only when he taps it (or reopens the app with it selected). Rounded to 0.02° (about 2 km) before it's used
+     or saved, so what leaves the phone is an area, not a spot. Kept on the phone like any other spot. */
+  var HERE_ID = 'here', LOC_ROUND = 0.02, locating = false;
+  function hereSpot() { return spots.filter(function (s) { return s.here; })[0] || null; }
+  function roundLoc(v) { return Math.round(v / LOC_ROUND) * LOC_ROUND; }
+  function locMsg(text) { var m = $('locmsg'); m.textContent = text || ''; m.hidden = !text; }
+  function useMyLocation(quiet) {
+    if (locating) return;
+    var had = hereSpot();
+    if (!navigator.geolocation) {
+      if (!quiet) locMsg('This browser can’t share your location. Add a spot by name instead.');
+      if (had && !quiet) select(had.id);
+      return;
+    }
+    locating = true; if (!quiet) locMsg(''); renderSpots();
+    navigator.geolocation.getCurrentPosition(function (pos) {
+      locating = false;
+      var lat = +roundLoc(pos.coords.latitude).toFixed(2), lon = +roundLoc(pos.coords.longitude).toFixed(2);
+      var s = hereSpot();
+      var moved = !s || s.lat !== lat || s.lon !== lon;
+      if (!s) {
+        s = { id: HERE_ID, here: true, name: 'My location', region: '', lat: lat, lon: lon };
+        spots.unshift(s);
+      } else if (moved) {
+        s.lat = lat; s.lon = lon; s.region = ''; s.town = undefined; s.townState = undefined; s.awKey = undefined;
+        delete cache[s.id]; store.set(CACHE_KEY, cache);
+        delete ground[s.id]; store.set(GROUND_KEY, ground);
+      }
+      if (moved) state[s.id] = {};
+      if (quiet && selectedId !== s.id) { saveSpots(); renderSpots(); return; }
+      selectedId = s.id; removeArmed = false; saveSpots();
+      if (moved || !(state[s.id] || {}).raw) { loadSpot(s); loadAlerts(s); if (homeId === s.id) loadDirection(); }
+      if (moved || !s.region) nameHere(s);
+      render();
+      if (!quiet) window.scrollTo(0, 0);
+    }, function (err) {
+      locating = false; renderSpots();
+      if (quiet) return;
+      if (err && err.code === 1) {
+        locMsg('Snow Outlook isn’t allowed to see your location. To allow it, open Chrome, tap ⋮, then Settings, Site settings, Location, find dbpeterson320.github.io and pick Allow. Chrome itself also needs Location turned on in your phone’s Settings, under Apps, Chrome, Permissions. Or add a spot by name instead.');
+      } else {
+        locMsg('Couldn’t find your location just now. Check that Location is on in your phone’s quick settings, then tap My location again.');
+      }
+      if (had) select(had.id);
+    }, { enableHighAccuracy: false, timeout: 15000, maximumAge: 10 * 60 * 1000 });
+  }
+  // A town name for the label ("Near Glencoe, Minnesota"), from the National Weather Service (US only).
+  function nameHere(s) {
+    getJSON('https://api.weather.gov/points/' + s.lat.toFixed(4) + ',' + s.lon.toFixed(4), 12000).then(function (j) {
+      var rl = j && j.properties && j.properties.relativeLocation && j.properties.relativeLocation.properties;
+      if (!rl || !rl.city || hereSpot() !== s) return;
+      var st = STATES[rl.state] || rl.state || '';
+      s.town = String(rl.city); s.townState = st;
+      s.region = 'Near ' + s.town + (st ? ', ' + st : '');
+      saveSpots(); render();
+    }).catch(function () {});
+  }
+
   /* ---------- rendering ---------- */
   function renderSpots() {
-    var nav = clear($('spots'));
+    var nav = clear($('spots')), here = hereSpot();
+    // "My location" always comes first: tapping it asks the phone where it is (only then, never in the background).
+    nav.append(el('button', { type: 'button', class: 'chip here' + (here ? '' : ' adder'), 'aria-current': here && here.id === selectedId ? 'true' : null,
+      text: locating ? 'Finding you…' : 'My location', onclick: function () { useMyLocation(false); } }));
     spots.forEach(function (s) {
+      if (s.here) return;
       nav.append(el('button', { type: 'button', class: 'chip', 'aria-current': s.id === selectedId ? 'true' : null, text: s.name, onclick: function () { select(s.id); } }));
     });
-    if (spots.length < MAX_SPOTS) {
+    if (spots.filter(function (x) { return !x.here; }).length < MAX_SPOTS) {
       nav.append(el('button', {
         type: 'button', class: 'chip adder', text: 'Add a spot', 'aria-expanded': $('add').hidden ? 'false' : 'true',
         onclick: function () { var f = $('add'); f.hidden = !f.hidden; if (!f.hidden) $('q').focus(); renderSpots(); }
@@ -1403,10 +1470,19 @@ main h2{font-size:1.45rem;margin-bottom:.5rem}
     if (document.visibilityState !== 'visible') return;
     var oldest = Math.min.apply(null, spots.map(function (s) { return (state[s.id] || {}).fetchedAt || 0; }));
     if (Date.now() - oldest > STALE_AFTER_MS) loadAll();
+    refreshHere();
   });
+
+  // With My location showing, check where the phone is now, but only if location is already allowed (never a surprise prompt).
+  function refreshHere() {
+    var h = hereSpot();
+    if (!h || selectedId !== h.id || !navigator.permissions || !navigator.geolocation) return;
+    navigator.permissions.query({ name: 'geolocation' }).then(function (p) { if (p.state === 'granted') useMyLocation(true); }).catch(function () {});
+  }
 
   render();
   startSource();
+  refreshHere();
 
   // installed to a home screen: keep the app itself on the phone so it opens without signal (forecasts still need it)
   if ('serviceWorker' in navigator && location.protocol === 'https:' && !window.claude) {

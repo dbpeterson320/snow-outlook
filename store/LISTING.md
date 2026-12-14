@@ -30,7 +30,7 @@ Snow Outlook shows how much snow is coming to the places you ride and ski, witho
 • Eight home-screen widgets: next 24 hours, tonight and tomorrow, a 7-day strip, your spots, best direction, snow on the ground, next snow and winter alerts
 • Works without signal, showing the last forecast it loaded
 
-No account, no ads, no tracking. The app never asks for your location: it only knows the places you add.
+No account, no ads, no tracking. Your location is used only if you tap My location, rounded to about 2 km, and never in the background.
 
 Weather data by Open-Meteo.com (CC BY 4.0), NOAA and the US National Weather Service.
 ```
@@ -90,13 +90,14 @@ Google counts sending data off the phone as "collected", even to someone else's 
 
 | Data type | Collected | Shared | Processed ephemerally | Required or optional | Purpose |
 |---|---|---|---|---|---|
-| Location → **Approximate location** | Yes | No | Yes | Required | App functionality |
+| Location → **Approximate location** | Yes | No | Yes | Optional | App functionality |
 | App activity → **In-app search history** | Yes | No | Yes | Required | App functionality |
 
-- **Why approximate, not precise:** the coordinates sent are those of a town the user picked from search, not where the phone is. Google calls a location narrower than 3 km² "precise"; a town-level spot tells you, at most, roughly which area someone cares about. If a reviewer pushes back, switching to precise costs nothing.
+- **Why approximate, not precise:** the coordinates sent are either a town the user picked from search, or, only if they tap **My location** (2.5.0), the phone's position rounded to 0.02° (about 2.2 km by 1.6 km here, over 3 km²). Google calls a location narrower than 3 km² "precise", so both stay approximate. If a reviewer pushes back, switching to precise costs nothing.
+- **Optional, not required (2.5.0):** location from the phone is used only when the user taps My location; the app works fully without it. Search still needs at least one place, which is why search history stays required.
 - **Why search history:** the town names typed into search leave the phone (to Open-Meteo's place search). It's a conservative tick; many weather apps skip it, but leaving it out would be the riskier mistake.
 - **Required:** the app can't show a forecast without at least one place, and search is the only way to add one.
-- **Everything else: No.** No name, email, contacts, photos, files, messages, calendar, health, money, device IDs, crash logs or diagnostics. The app reads no GPS, and has no analytics or crash-reporting library.
+- **Everything else: No.** No name, email, contacts, photos, files, messages, calendar, health, money, device IDs, crash logs or diagnostics. The app reads the phone's location only when the user taps My location, never in the background, and has no analytics or crash-reporting library.
 - **Web content:** the app's screens are its own website running in Chrome. Google says data collected by web content you control counts, which is why the two rows above cover the website too.
 
 **Security practices:** independent security review: No. Families policy commitment: not applicable (no under-13 audience).
