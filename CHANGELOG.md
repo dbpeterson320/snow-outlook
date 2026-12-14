@@ -6,6 +6,12 @@ Every change to Snow Outlook is listed here, newest first. Version numbers follo
 
 Nothing yet.
 
+## [2.4.0] - 2026-12-12
+
+### Changed
+- The next 48 hours now comes first, above the 10-day list.
+- Each day in the next 48 hours shows its snow total next to its name, for example "Sun 1.3 in", so you don't have to add up the hours.
+
 ## [2.3.1] - 2026-12-12
 
 ### Fixed
