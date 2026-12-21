@@ -6,6 +6,14 @@ Every change to Snow Outlook is listed here, newest first. Version numbers follo
 
 Nothing yet.
 
+## [2.5.1] - 2026-12-21
+
+### Fixed
+- **Best direction to ride uses the same snow forecast as the rest of the app:** the National Weather Service where it has numbers, then the average of 4 weather models. Before, it used one model on its own. On Dec 21 it said 2.8 in for Glencoe's next 3 days while Your spots said 5.5 in. Now both say 5.5 in.
+- **"Next 3 d" in Best direction to ride and "3 days" in Your spots cover the same hours:** the 72 hours from now, the same as "Next 3 days" up top. A line under each table says when that ends, for example "through Thu 8 AM". "Last 3 d" is the 72 hours before now.
+- **The home-screen widgets use the same snow forecast too,** weather service included, so they show the same numbers as the app. This needs the next Android app update.
+- The line under the big number says where the weather service forecast ends ("National Weather Service through Wed midnight, then the average of 4 weather models") instead of "Next 3 days (through Wed)", which read like a different 3-day window.
+
 ## [2.5.0] - 2026-12-14
 
 ### Added
@@ -85,6 +93,7 @@ Nothing yet.
 - Wind chill, gusts and active National Weather Service alerts (US).
 - Installs to a phone's home screen and reopens without signal, showing the last forecast it loaded.
 
+[2.5.1]: https://github.com/dbpeterson320/snow-outlook/pull/13
 [2.3.1]: https://github.com/dbpeterson320/snow-outlook/pull/6
 [2.3.0]: https://github.com/dbpeterson320/snow-outlook/pull/5
 [2.2.1]: https://github.com/dbpeterson320/snow-outlook/pull/4
