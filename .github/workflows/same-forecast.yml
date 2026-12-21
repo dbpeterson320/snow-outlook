@@ -17,6 +17,7 @@ jobs:
           node-version: 22
       - run: npm install --no-save --no-package-lock playwright@1.63.0 && npx playwright install --with-deps chromium
       - run: node tools/checks/same-forecast.mjs
+      - run: node tools/checks/storm.mjs
       - name: The widget test's data matches the check
         run: git diff --exit-code tools/checks/fixtures
   widgets:

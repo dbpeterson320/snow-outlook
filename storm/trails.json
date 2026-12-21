@@ -1,0 +1,144 @@
+{
+  "checked": "2026-12-21",
+  "trails": [
+    {
+      "id": "polk",
+      "name": "Polk County trails",
+      "town": "St. Croix Falls, WI",
+      "lat": 45.41,
+      "lon": -92.638,
+      "min": 125,
+      "miles": 360,
+      "ride": "Side trails wind through woods and farmland. The Gandy Dancer is an old railroad bed, so it’s straight.",
+      "needs": 6,
+      "status": "closed",
+      "asOf": "2026-12-14",
+      "say": "Backup only: likely over 2 hours with a trailer. The county opens at 6 inches or more, not 12, so it has the best odds of opening. Sleds need a Wisconsin trail pass.",
+      "links": [
+        [
+          "County status",
+          "https://www.polkcountywi.gov/government/divisions_and_departments/public_works/parks___trails/trails/snowmobiling.php"
+        ],
+        [
+          "Trail map",
+          "https://polkcountysnowmobileatv.com/maps-downloads/"
+        ],
+        [
+          "Trail pass",
+          "https://gowild.wi.gov/"
+        ]
+      ]
+    },
+    {
+      "id": "goodhue",
+      "name": "Goodhue County trails",
+      "town": "Goodhue, MN",
+      "lat": 44.401,
+      "lon": -92.624,
+      "min": 115,
+      "miles": 321,
+      "milesNote": "county-wide",
+      "ride": "Club trails through hilly farm and river country. The state trail section for sleds is short: 4.5 miles north from Zumbrota.",
+      "needs": 12,
+      "status": "none",
+      "asOf": "2026-12-17",
+      "say": "No report from the Goodhue clubs yet. A club at nearby Mazeppa said Dec 17 that trails are in place but there was no snow.",
+      "links": [
+        [
+          "Club reports",
+          "https://www.mnsnowmobiler.org/discover/trail/trail-reports"
+        ],
+        [
+          "Trail map",
+          "https://files.dnr.state.mn.us/maps/state_trails/goodhue_pioneer.pdf"
+        ]
+      ]
+    },
+    {
+      "id": "pierce",
+      "name": "Pierce County trails",
+      "town": "Prescott, WI",
+      "lat": 44.7538,
+      "lon": -92.7887,
+      "min": 100,
+      "miles": 222,
+      "ride": "Woods and rolling hills, much of it across farmland.",
+      "needs": null,
+      "status": "none",
+      "asOf": null,
+      "say": "Sleds need a Wisconsin trail pass.",
+      "links": [
+        [
+          "Clubs and maps",
+          "https://www.piercecountysnow.com/"
+        ],
+        [
+          "Trail pass",
+          "https://gowild.wi.gov/"
+        ]
+      ]
+    },
+    {
+      "id": "sand-dunes",
+      "name": "Sand Dunes State Forest",
+      "town": "Zimmerman, MN",
+      "lat": 45.425,
+      "lon": -93.693,
+      "min": 80,
+      "miles": 230,
+      "milesNote": "county-wide",
+      "ride": "Wooded sand-dune country, with 18 to 23 miles in the forest itself.",
+      "needs": 12,
+      "status": "none",
+      "asOf": null,
+      "links": [
+        [
+          "Club site",
+          "https://www.snocruisers.org/"
+        ],
+        [
+          "Trail map",
+          "https://www.snocruisers.org/enjoy-our-trails"
+        ]
+      ]
+    },
+    {
+      "id": "le-sueur",
+      "name": "Le Sueur County trails",
+      "town": "Le Center, MN",
+      "lat": 44.389,
+      "lon": -93.73,
+      "min": 50,
+      "miles": 150,
+      "ride": "Close to home, with a few wooded pockets.",
+      "needs": 12,
+      "status": "none",
+      "asOf": null,
+      "links": [
+        [
+          "Club site",
+          "https://www.lesueursnowtrails.org/"
+        ]
+      ]
+    },
+    {
+      "id": "mcleod",
+      "name": "McLeod County and Luce Line",
+      "town": "Winsted, MN",
+      "lat": 44.9635,
+      "lon": -94.047,
+      "min": 25,
+      "miles": 150,
+      "ride": "Closest to home. The Luce Line is an old railroad bed, so it’s straight.",
+      "needs": 12,
+      "status": "none",
+      "asOf": null,
+      "links": [
+        [
+          "Club site",
+          "http://crowriversnopros.org/"
+        ]
+      ]
+    }
+  ]
+}
