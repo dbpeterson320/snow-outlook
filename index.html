@@ -423,18 +423,14 @@ main h2{font-size:1.45rem;margin-bottom:.5rem}
     return new Date(Date.UTC(+t.slice(0, 4), +t.slice(5, 7) - 1, +t.slice(8, 10), +t.slice(11, 13)) - 3600000).toISOString().slice(0, 10);
   }
 
-  /* ---------- turn an API response into what the page shows ---------- */
-  function build(raw) {
-    raw = fold(raw);
-    var h = raw.hourly || {}, d = raw.daily || {}, c = raw.current || {};
-    var hu = raw.hourly_units || {}, du = raw.daily_units || {};
-    var times = h.time || [];
-    var snowK = toInches(hu.snowfall), depthK = toInches(hu.snow_depth || 'm'), daySnowK = toInches(du.snowfall_sum);
-    var mh = raw.models && raw.models.hourly, md = raw.models && raw.models.daily;
-    // Snow each hour: the National Weather Service forecast where it has one (US), since forecasters adjust
-    // the models for things like warm ground. Everywhere else, the average of the four models, which swings
-    // far less from run to run than any one model.
-    var off = raw.utc_offset_seconds || 0, nws = raw.nws, how = [];
+  /* ---------- snow for each hour: one recipe for every part of the app ---------- */
+  // The National Weather Service forecast where it has one (US), since forecasters adjust the models for things
+  // like warm ground. Everywhere else, and after the NWS forecast ends, the average of the four models, which
+  // swings far less from run to run than any one model. The forecast up top, Your spots and Best direction to
+  // ride all use this, so a town shows the same number everywhere. The Android widgets copy it (Fetch.kt).
+  function hourlySnow(raw) {
+    var h = raw.hourly || {}, times = h.time || [], snowK = toInches((raw.hourly_units || {}).snowfall);
+    var mh = raw.models && raw.models.hourly, off = raw.utc_offset_seconds || 0, nws = raw.nws, how = [];
     var snow = times.map(function (t, i) {
       if (nws && Array.isArray(nws.inches)) {
         var b = Math.round((stampUTC(t, off) - 3600000 - nws.from) / 3600000);
@@ -448,12 +444,33 @@ main h2{font-size:1.45rem;margin-bottom:.5rem}
       var v = h.snowfall && h.snowfall[i];
       return v == null ? 0 : v * snowK;
     });
+    return { times: times, snow: snow, how: how, off: off };
+  }
+  // Where "now" sits in a spot's hourly list: the stamp at the top of this hour on the spot's own clock.
+  // "Next 3 days" is the 72 hours after it, everywhere in the app.
+  function nowIndex(times, off) {
+    var localNow = new Date(Date.now() + off * 1000).toISOString().slice(0, 13);
+    for (var i = 0; i < times.length; i++) if (times[i].slice(0, 13) >= localNow) return i;
+    return times.length - 1;
+  }
+  // The end of a window, on the spot's own clock: "through Thu 8 AM", "through Wed midnight".
+  function throughLabel(t) {
+    if (!t || t.length < 13) return '';
+    var hr = +t.slice(11, 13);
+    if (hr === 0) return 'through ' + weekday(new Date(utcDate(t.slice(0, 10)).getTime() - 86400000).toISOString().slice(0, 10)) + ' midnight';
+    return 'through ' + weekday(t.slice(0, 10)) + ' ' + (hr === 12 ? 'noon' : (hr % 12) + (hr < 12 ? ' AM' : ' PM'));
+  }
 
-    // "now" on the spot's own clock, as YYYY-MM-DDTHH, to find our place in the hourly list
-    var localNow = new Date(Date.now() + (raw.utc_offset_seconds || 0) * 1000).toISOString().slice(0, 13);
-    var idx = -1, i;
-    for (i = 0; i < times.length; i++) { if (times[i].slice(0, 13) >= localNow) { idx = i; break; } }
-    if (idx < 0) idx = times.length - 1;
+  /* ---------- turn an API response into what the page shows ---------- */
+  function build(raw) {
+    raw = fold(raw);
+    var h = raw.hourly || {}, d = raw.daily || {}, c = raw.current || {};
+    var hu = raw.hourly_units || {}, du = raw.daily_units || {};
+    var times = h.time || [];
+    var snowK = toInches(hu.snowfall), depthK = toInches(hu.snow_depth || 'm'), daySnowK = toInches(du.snowfall_sum);
+    var mh = raw.models && raw.models.hourly, md = raw.models && raw.models.daily;
+    var hs = hourlySnow(raw), snow = hs.snow, how = hs.how;
+    var idx = nowIndex(times, hs.off), i;
 
     function sumNext(hours) {
       var s = 0, end = Math.min(times.length - 1, idx + hours);
@@ -484,10 +501,7 @@ main h2{font-size:1.45rem;margin-bottom:.5rem}
       var avg = 'the average of ' + MODELS.length + ' weather models';
       if (lastNws < 0) lead = 'Snow amounts for all 7 days: ' + avg + '.';
       else if (lastNws >= end7 - 1) lead = 'Snow amounts for all 7 days: National Weather Service.';
-      else {
-        var nDays = Math.max(1, Math.round((lastNws - idx) / 24));
-        lead = 'Next ' + (nDays === 1 ? 'day' : nDays + ' days') + ' (through ' + weekday(hourDay(times[lastNws])) + '): National Weather Service. After that: ' + avg + '.';
-      }
+      else lead = 'Snow amounts: National Weather Service ' + throughLabel(times[lastNws]) + ', then ' + avg + '.';
     }
 
     var depth = (h.snow_depth && h.snow_depth[idx] != null) ? h.snow_depth[idx] * depthK : null;
@@ -531,6 +545,7 @@ main h2{font-size:1.45rem;margin-bottom:.5rem}
 
     return {
       next24: sumNext(24), next72: next72, next7d: sumNext(168), nws72: nws72, agree72: agreement(modelSums(72), next72), lead: lead,
+      through72: throughLabel(times[Math.min(times.length - 1, idx + 72)]),
       layers: layers, depth: depth, days: days, hours: hours,
       now: { temp: c.temperature_2m, feels: c.apparent_temperature, code: c.weather_code, wind: c.wind_speed_10m, gust: c.wind_gusts_10m }
     };
@@ -1008,12 +1023,12 @@ main h2{font-size:1.45rem;margin-bottom:.5rem}
   }
 
   /* ---------- best direction to ride: nearby towns ranked by snow ---------- */
-  var HOME_KEY = 'snowOutlook.home.v1', RADIUS_KEY = 'snowOutlook.radius.v1', DIR_KEY = 'snowOutlook.direction.v1';
+  var HOME_KEY = 'snowOutlook.home.v1', RADIUS_KEY = 'snowOutlook.radius.v1', DIR_KEY = 'snowOutlook.direction.v2';
   var RADII = [25, 50, 75];
   var DIR_FRESH_MS = 60 * 60 * 1000;
   var homeId = store.get(HOME_KEY), radius = store.get(RADIUS_KEY);
   if (RADII.indexOf(radius) < 0) radius = 50;
-  var dir = store.get(DIR_KEY);         // { key, at, home, rows }
+  var dir = store.get(DIR_KEY);         // { key, at, home, rows: [{ ..., off, t0, snow: inches per hour }] }
   var dirLoading = false, dirError = '', townIndex = null, townFiles = {};
   var COMPASS = ['north', 'northeast', 'east', 'southeast', 'south', 'southwest', 'west', 'northwest'];
   var COMPASS_SHORT = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
@@ -1063,10 +1078,16 @@ main h2{font-size:1.45rem;margin-bottom:.5rem}
     return Object.keys(best).map(function (k) { return best[k]; });
   }
 
-  function sumRange(a, from, to) {
-    var s = 0;
-    for (var i = from; i <= to && i < (a || []).length; i++) s += a[i] == null ? 0 : a[i];
-    return s;
+  // The NWS snow forecast for each place, a few at a time. A place it can't get falls back to the model average.
+  function nwsAll(places) {
+    var out = new Array(places.length), next = 0;
+    function worker() {
+      if (next >= places.length) return Promise.resolve();
+      var i = next++;
+      if (!places[i]) { out[i] = null; return worker(); }
+      return fetchNwsSnow(places[i]).then(function (n) { out[i] = n; }, function () { out[i] = null; }).then(worker);
+    }
+    return Promise.all([worker(), worker(), worker(), worker()]).then(function () { return out; });
   }
   // A few NOAA lookups at a time, so we don't flood their server.
   function groundAll(places) {
@@ -1079,31 +1100,46 @@ main h2{font-size:1.45rem;margin-bottom:.5rem}
     return Promise.all([worker(), worker(), worker(), worker()]).then(function () { return out; });
   }
 
+  // A stored town's last 72 hours and next 72 hours, counted from the top of this hour like build() does.
+  function dirSums(r) {
+    var H = 3600000, snow = r.snow || [], off = r.off || 0;
+    var i0 = Math.round((Math.floor((Date.now() + off * 1000) / H) * H - off * 1000 - r.t0) / H);
+    var past = 0, next = 0, j;
+    for (j = Math.max(0, i0 - 71); j <= i0 && j < snow.length; j++) past += snow[j] || 0;
+    for (j = Math.max(0, i0 + 1); j <= i0 + 72 && j < snow.length; j++) next += snow[j] || 0;
+    var end = new Date(r.t0 + (i0 + 72) * H + off * 1000).toISOString().slice(0, 16);
+    return { past: past, next: next, through: throughLabel(end) };
+  }
+
   function loadDirection(force) {
     if (src === 'accuweather' || !spots.length) return;
     var home = homeSpot(), key = home.id + '|' + radius;
-    if (!force && dir && dir.key === key && Date.now() - dir.at < DIR_FRESH_MS) return;
+    if (!force && dir && dir.key === key && dir.rows && dir.rows[0] && dir.rows[0].snow && Date.now() - dir.at < DIR_FRESH_MS) return;
     if (dirLoading) return;
     if (!inLower48(home.lat, home.lon)) { dirError = 'This works for spots in the lower 48 states.'; render(); return; }
     dirLoading = true; dirError = ''; render();
     townsNear(home, radius).then(function (towns) {
       var places = [{ name: home.name, home: true, lat: home.lat, lon: home.lon, mi: 0, brg: 0 }].concat(pickTowns(home, radius, towns));
       if (places.length < 2) throw new Error('no towns');
+      // the same hour-by-hour snow as the forecast up top: NWS first, then the 4-model average
       var p = new URLSearchParams({
         latitude: places.map(function (t) { return t.lat.toFixed(3); }).join(','),
         longitude: places.map(function (t) { return t.lon.toFixed(3); }).join(','),
-        daily: 'snowfall_sum', past_days: '3', forecast_days: '4', models: 'ecmwf_ifs',
+        hourly: 'snowfall', past_days: '3', forecast_days: '5', models: MODELS.map(function (M) { return M.id; }).join(','),
         precipitation_unit: 'inch', timezone: 'auto'
       });
-      return Promise.all([getJSON('https://api.open-meteo.com/v1/forecast?' + p.toString(), 20000), groundAll(places)]).then(function (res) {
-        var fc = Array.isArray(res[0]) ? res[0] : [res[0]], gr = res[1];
+      var hs = state[home.id] && state[home.id].raw, homeNws = hs && hs.nws && Date.now() - hs.nws.at < NWS_KEEP_MS ? hs.nws : null;
+      var nwsP = nwsAll(places.map(function (t, i) { return i === 0 && homeNws ? null : t; }));   // home: reuse the spot's own
+      return Promise.all([getJSON('https://api.open-meteo.com/v1/forecast?' + p.toString(), 20000), groundAll(places), nwsP]).then(function (res) {
+        var fc = Array.isArray(res[0]) ? res[0] : [res[0]], gr = res[1], nw = res[2];
         if (fc.length !== places.length) throw new Error('bad response');
         var rows = places.map(function (t, i) {
-          var f = fc[i] || {}, d = mergeSection(f.daily, f.daily_units), k = toInches(d.units.snowfall_sum);
-          var a = d.sec && d.sec.snowfall_sum, past = sumRange(a, 0, 2) * k, coming = sumRange(a, 3, 6) * k;
-          var g = gr[i] ? gr[i].inches : null;
-          return { name: t.name, st: t.st || '', home: !!t.home, mi: t.mi, brg: t.brg, ground: g, past: past, coming: coming,
-            score: (g || 0) + past + 0.5 * coming };
+          var f = fold(fc[i] || {});
+          f.nws = i === 0 && homeNws ? homeNws : nw[i];
+          var hsn = hourlySnow(f), off = hsn.off;
+          return { name: t.name, st: t.st || '', home: !!t.home, mi: t.mi, brg: t.brg, ground: gr[i] ? gr[i].inches : null,
+            off: off, t0: hsn.times.length ? stampUTC(hsn.times[0], off) : 0,
+            snow: hsn.snow.map(function (v) { return Math.round(v * 10000) / 10000; }) };
         });
         dir = { key: key, at: Date.now(), home: home.name, rows: rows };
         store.set(DIR_KEY, dir);
@@ -1129,12 +1165,21 @@ main h2{font-size:1.45rem;margin-bottom:.5rem}
     }));
     sec.append(el('div', { class: 'dirctl' }, [el('span', { text: 'From' }), pick, el('span', { text: 'within' }), seg]));
 
-    var fresh = dir && dir.key === home.id + '|' + radius;
+    var fresh = dir && dir.key === home.id + '|' + radius && dir.rows && dir.rows[0] && dir.rows[0].snow;
     if (!fresh) {
       sec.append(el('p', { class: 'sub', text: dirLoading ? 'Checking towns around ' + home.name + '…' : (dirError || 'Tap Refresh to check towns around ' + home.name + '.') }));
       return;
     }
-    var rows = dir.rows.slice(), homeRow = rows.filter(function (r) { return r.home; })[0];
+    var hm = state[home.id] && state[home.id].raw ? build(state[home.id].raw) : null, through = '';
+    var rows = dir.rows.map(function (r) {
+      var w = dirSums(r), x = {}, k;
+      for (k in r) x[k] = r[k];
+      x.past = w.past; x.coming = w.next;
+      if (r.home && hm) x.coming = hm.next72;   // exactly the number in Your spots and up top
+      if (r.home) through = hm ? hm.through72 : w.through;
+      x.score = (x.ground || 0) + x.past + 0.5 * x.coming;
+      return x;
+    }), homeRow = rows.filter(function (r) { return r.home; })[0];
     var others = rows.filter(function (r) { return !r.home; }).sort(function (a, b) { return b.score - a.score; });
     var top = others[0];
 
@@ -1166,7 +1211,8 @@ main h2{font-size:1.45rem;margin-bottom:.5rem}
       el('thead', null, el('tr', null, [el('th', { scope: 'col', text: 'Inches of snow' }), el('th', { scope: 'col', text: 'Ground' }), el('th', { scope: 'col', text: 'Last 3 d' }), el('th', { scope: 'col', text: 'Next 3 d' })])),
       body
     ]));
-    sec.append(el('p', { class: 'sub', style: 'margin-top:.45rem', text: 'Ranked by snow on the ground plus the last 3 days, and half of what’s coming. Checked ' + clock(dir.at) + '.' }));
+    sec.append(el('p', { class: 'sub', style: 'margin-top:.45rem', text: (through ? 'Next 3 d runs ' + through + ', the same hours as Your spots. ' : '') +
+      'Ranked by snow on the ground plus the last 3 days, and half of what’s coming. Checked ' + clock(dir.at) + '.' }));
   }
 
   /* ---------- state changes ---------- */
@@ -1479,6 +1525,8 @@ main h2{font-size:1.45rem;margin-bottom:.5rem}
       el('thead', null, el('tr', null, [el('th', { scope: 'col', text: 'Inches of snow' }), el('th', { scope: 'col', text: '24 hr' }), el('th', { scope: 'col', text: '3 days' }), el('th', { scope: 'col', text: '7 days' })])),
       body
     ]));
+    var lab = rows.filter(function (r) { return r.s.id === selectedId && r.m; })[0] || rows.filter(function (r) { return r.m; })[0];
+    if (lab && lab.m.through72) sec.append(el('p', { class: 'sub', style: 'margin-top:.45rem', text: '3 days runs from now ' + lab.m.through72 + ', the same hours as Next 3 days up top and in Best direction to ride.' }));
   }
 
   function render() {

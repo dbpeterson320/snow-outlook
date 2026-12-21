@@ -4,7 +4,7 @@ A small Android app with two parts:
 
 - **The app:** opens the Snow Outlook website full-screen in Chrome (a Trusted Web Activity), so it's the same app you already use.
 - **Eight widgets to try** (in the phone's widget picker under Snow Outlook): Next 24 h, Tonight and tomorrow, 7-day strip, My spots, Best direction to ride, Snow on the ground, Next snow, Winter alert. They share one set of spots (home first, up to six), picked the first time a widget is added. Change them later by long-pressing the app icon and choosing **Widget spots**.
-- One refresh feeds every widget: the forecast about every 30 minutes, NOAA snow on the ground and the best direction about every 3 hours. Same sources as the website: Open-Meteo (ECMWF first), NOAA's National Snow Analysis and NWS alerts. Tapping any widget opens the app.
+- One refresh feeds every widget: the forecast about every 30 minutes, NOAA snow on the ground and the best direction about every 3 hours. Same sources and the same snow numbers as the website: the National Weather Service forecast where it has one, then the average of 4 models from Open-Meteo; NOAA's National Snow Analysis; NWS alerts. `SameForecastTest` checks the widgets' 3-day total against the website's (run `node tools/checks/same-forecast.mjs` first if you change the check's data). Tapping any widget opens the app.
 
 ## Build
 

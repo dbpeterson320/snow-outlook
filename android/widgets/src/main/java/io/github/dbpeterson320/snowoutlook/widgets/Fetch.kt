@@ -7,15 +7,21 @@ import java.net.URL
 import java.net.URLEncoder
 import java.time.Instant
 import java.time.LocalDateTime
+import java.time.OffsetDateTime
 import java.time.ZoneOffset
 import java.util.Locale
+import java.util.concurrent.Callable
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.math.sqrt
 
-/** Network calls. The same sources as the website: Open-Meteo (ECMWF first), NOAA's snow analysis, NWS alerts. Call off the main thread. */
+/** Network calls. The same sources and the same snow recipe as the website: the National Weather Service forecast,
+ *  then the average of 4 models from Open-Meteo; NOAA's snow analysis; NWS alerts. Call off the main thread. */
 object Fetch {
     private const val SITE = "https://dbpeterson320.github.io/snow-outlook/"
     private const val NSA = "https://mapservices.weather.noaa.gov/raster/rest/services/snow/NOHRSC_Snow_Analysis/MapServer/identify"
@@ -47,52 +53,147 @@ object Fetch {
         if (it.startsWith("[")) JSONArray(it).let { a -> (0 until a.length()).map { i -> a.getJSONObject(i) } } else listOf(JSONObject(it))
     }
 
-    /** First non-null of ECMWF, then the default blend, for each slot. */
+    // ---------- snow for each hour: the website's recipe (hourlySnow in index.html) ----------
+    private const val H = 3_600_000L
+    private val MODELS = listOf("ecmwf_ifs", "gfs_seamless", "gem_seamless", "icon_seamless")
+    private const val MODEL_LIST = "ecmwf_ifs,gfs_seamless,gem_seamless,icon_seamless"
+
+    /** First non-null of the models, ECMWF first, for each slot (the website's fallback for whole days). */
     private fun merged(sec: JSONObject?, base: String): DoubleArray {
         if (sec == null) return DoubleArray(0)
-        val main = sec.optJSONArray("${base}_ecmwf_ifs") ?: sec.optJSONArray(base)
-        val backup = sec.optJSONArray("${base}_best_match")
-        val n = main?.length() ?: backup?.length() ?: 0
-        return DoubleArray(n) { i ->
+        val arrays = MODELS.mapNotNull { sec.optJSONArray("${base}_$it") } + listOfNotNull(sec.optJSONArray(base))
+        val n = arrays.maxOfOrNull { it.length() } ?: 0
+        return DoubleArray(n) { i -> arrays.firstOrNull { i < it.length() && !it.isNull(i) }?.getDouble(i) ?: 0.0 }
+    }
+
+    /** The NWS snow forecast spread over hours: inches[b] is the hour that starts at from + b hours (UTC ms). */
+    class Nws(val from: Long, val inches: Array<Double?>)
+
+    private fun isoMs(s: String): Long {   // "PT6H", "P1DT3H" -> milliseconds
+        val m = Regex("^P(?:(\\d+)D)?(?:T(?:(\\d+)H)?(?:(\\d+)M)?)?$").find(s) ?: return 0
+        fun g(i: Int) = m.groupValues[i].toDoubleOrNull() ?: 0.0
+        return ((g(1) * 24 + g(2) + g(3) / 60) * H).toLong()
+    }
+
+    /** NWS gridpoint JSON -> snow per hour, each forecast period spread evenly over its hours. */
+    fun parseNws(j: JSONObject): Nws? {
+        val sa = j.optJSONObject("properties")?.optJSONObject("snowfallAmount") ?: return null
+        val uom = sa.optString("uom")
+        val k = if (uom.endsWith("cm")) 1 / 2.54 else if (uom.endsWith("in")) 1.0 else 1 / 25.4   // NWS sends millimeters
+        val vals = sa.optJSONArray("values") ?: return null
+        class P(val start: Long, val end: Long, val inches: Double)
+        val parts = (0 until vals.length()).mapNotNull { i ->
+            val v = vals.optJSONObject(i) ?: return@mapNotNull null
+            val t = v.optString("validTime").split("/")
+            if (t.size != 2 || v.isNull("value")) return@mapNotNull null
+            val start = try { OffsetDateTime.parse(t[0]).toInstant().toEpochMilli() } catch (e: Exception) { return@mapNotNull null }
+            val dur = isoMs(t[1]); val value = v.optDouble("value")
+            if (dur <= 0 || value.isNaN() || value.isInfinite()) null else P(start, start + dur, maxOf(0.0, value) * k)
+        }
+        if (parts.isEmpty()) return null
+        val from = Math.floorDiv(parts.minOf { it.start }, H) * H
+        val to = parts.maxOf { it.end }
+        var n = 0; while (from + n * H < to) n++
+        val inches = arrayOfNulls<Double>(n)
+        parts.forEach { p ->
+            var x = Math.floorDiv(p.start - from, H).toInt()
+            while (x < n && from + x * H < p.end) {
+                val lap = minOf(p.end, from + (x + 1) * H) - maxOf(p.start, from + x * H)
+                if (lap > 0) inches[x] = (inches[x] ?: 0.0) + p.inches * lap / (p.end - p.start)
+                x++
+            }
+        }
+        return Nws(from, inches)
+    }
+
+    private val grids = ConcurrentHashMap<String, String>()   // "lat,lon" -> NWS forecast grid address
+    private fun inUS(lat: Double, lon: Double) = lat > 17 && lat < 72 && lon > -180 && lon < -64
+
+    /** The NWS snow forecast for a place, or null outside the US or when it has none. */
+    fun nws(lat: Double, lon: Double, timeoutMs: Int = 10_000): Nws? {
+        if (!inUS(lat, lon)) return null
+        val key = "%.4f,%.4f".format(Locale.US, lat, lon)
+        val u = grids[key] ?: JSONObject(get("https://api.weather.gov/points/$key", timeoutMs)).optJSONObject("properties")
+            ?.optString("forecastGridData")?.takeIf { it.startsWith("https://api.weather.gov/") }?.also { grids[key] = it } ?: return null
+        return try { parseNws(JSONObject(get(u, timeoutMs))) } catch (e: Exception) { grids.remove(key); throw e }
+    }
+
+    /** Several jobs at once, giving up on any not back within the time limit (a widget refresh has about a minute). */
+    private fun <T> parallel(jobs: List<() -> T?>, limitMs: Long): List<T?> {
+        if (jobs.isEmpty()) return emptyList()
+        val pool = Executors.newFixedThreadPool(minOf(8, jobs.size))
+        try {
+            val futures = pool.invokeAll(jobs.map { job -> Callable { try { job() } catch (e: Exception) { null } } }, limitMs, TimeUnit.MILLISECONDS)
+            return futures.map { f -> if (f.isCancelled) null else try { f.get() } catch (e: Exception) { null } }
+        } finally { pool.shutdownNow() }
+    }
+
+    /** Snow each hour: NWS where it has a number, else the average of the 4 models. Same as the website. */
+    class Hourly(val times: List<String>, val snow: DoubleArray, val off: Int)
+    fun blend(j: JSONObject, nws: Nws?): Hourly {
+        val h = j.optJSONObject("hourly"); val off = j.optInt("utc_offset_seconds", 0)
+        val ta = h?.optJSONArray("time"); val times = (0 until (ta?.length() ?: 0)).map { ta!!.getString(it) }
+        val per = MODELS.mapNotNull { h?.optJSONArray("snowfall_$it") }
+        val plain = h?.optJSONArray("snowfall")
+        val zone = ZoneOffset.ofTotalSeconds(off)
+        val snow = DoubleArray(times.size) { i ->
+            if (nws != null) {
+                val b = Math.round((LocalDateTime.parse(times[i]).toEpochSecond(zone) * 1000 - H - nws.from).toDouble() / H).toInt()
+                val v = if (b >= 0 && b < nws.inches.size) nws.inches[b] else null
+                if (v != null) return@DoubleArray v
+            }
+            var s = 0.0; var n = 0
+            per.forEach { a -> if (i < a.length() && !a.isNull(i)) { s += a.getDouble(i); n++ } }
             when {
-                main != null && !main.isNull(i) -> main.getDouble(i)
-                backup != null && !backup.isNull(i) -> backup.getDouble(i)
+                n > 0 -> s / n
+                plain != null && i < plain.length() && !plain.isNull(i) -> plain.getDouble(i)
                 else -> 0.0
             }
         }
+        return Hourly(times, snow, off)
+    }
+
+    /** The stamp at the top of this hour on the place's own clock; "next 3 days" is the 72 hours after it. */
+    fun nowIndex(times: List<String>, off: Int, nowUtc: Instant): Int {
+        val nowKey = nowUtc.atOffset(ZoneOffset.ofTotalSeconds(off)).toLocalDateTime().toString().take(13)
+        for (i in times.indices) if (times[i].take(13) >= nowKey) return i
+        return times.size - 1
     }
 
     // ---------- forecast for every saved spot, in one call ----------
     fun forecasts(spots: List<Spot>): List<SpotSnow> {
         if (spots.isEmpty()) return emptyList()
         val url = "https://api.open-meteo.com/v1/forecast?" + coords(spots.map { it.lat to it.lon }) +
-            "&hourly=snowfall&daily=snowfall_sum&models=ecmwf_ifs,best_match&forecast_days=8&precipitation_unit=inch&timezone=auto"
-        val answers = many(retry { get(url, 20_000) })
-        if (answers.size != spots.size) throw RuntimeException("bad response")
-        return spots.mapIndexed { i, s -> summarize(s, answers[i]) }
+            "&hourly=snowfall&daily=snowfall_sum&models=$MODEL_LIST&forecast_days=8&precipitation_unit=inch&timezone=auto"
+        val pool = Executors.newSingleThreadExecutor()
+        try {
+            val nwsLater = pool.submit(Callable { parallel(spots.map { s -> { nws(s.lat, s.lon) } }, 15_000) })
+            val answers = many(retry { get(url, 20_000) })
+            if (answers.size != spots.size) throw RuntimeException("bad response")
+            val nws = try { nwsLater.get(20, TimeUnit.SECONDS) } catch (e: Exception) { spots.map { null } }
+            return spots.mapIndexed { i, s -> summarize(s, answers[i], nws[i]) }
+        } finally { pool.shutdownNow() }
     }
 
-    fun summarize(s: Spot, j: JSONObject, nowUtc: Instant = Instant.now()): SpotSnow {
-        val h = j.getJSONObject("hourly"); val times = h.getJSONArray("time")
-        val snow = merged(h, "snowfall")
+    fun summarize(s: Spot, j: JSONObject, nws: Nws? = null, nowUtc: Instant = Instant.now()): SpotSnow {
+        val hourly = blend(j, nws)
+        val tl = hourly.times; val snow = hourly.snow
         val d = j.getJSONObject("daily"); val dTimes = d.getJSONArray("time"); val dSnow = merged(d, "snowfall_sum")
-        val local = nowUtc.atOffset(ZoneOffset.ofTotalSeconds(j.optInt("utc_offset_seconds", 0))).toLocalDateTime()
-        val nowKey = local.toString().take(13)
-        var idx = times.length() - 1
-        for (i in 0 until times.length()) if (times.getString(i).take(13) >= nowKey) { idx = i; break }
+        val local = nowUtc.atOffset(ZoneOffset.ofTotalSeconds(hourly.off)).toLocalDateTime()
+        val idx = nowIndex(tl, hourly.off, nowUtc)
 
         // each hourly value covers the hour before its time stamp
         fun sumUntil(endExclusive: LocalDateTime, from: Int = idx + 1): Double {
             var t = 0.0
-            for (i in from until times.length()) {
-                val ts = LocalDateTime.parse(times.getString(i))
+            for (i in from until tl.size) {
+                val ts = LocalDateTime.parse(tl[i])
                 if (ts > endExclusive) break
                 t += snow.getOrElse(i) { 0.0 }
             }
             return t
         }
-        fun sumHours(n: Int): Double { var t = 0.0; for (i in idx + 1..minOf(times.length() - 1, idx + n)) t += snow[i]; return t }
-        fun indexAt(ts: LocalDateTime): Int { for (i in 0 until times.length()) if (LocalDateTime.parse(times.getString(i)) > ts) return i; return times.length() }
+        fun sumHours(n: Int): Double { var t = 0.0; for (i in idx + 1..minOf(tl.size - 1, idx + n)) t += snow[i]; return t }
+        fun indexAt(ts: LocalDateTime): Int { for (i in 0 until tl.size) if (LocalDateTime.parse(tl[i]) > ts) return i; return tl.size }
 
         val today = local.toLocalDate()
         val l1: String; val v1: Double; val l2: String; val v2: Double
@@ -104,7 +205,16 @@ object Fetch {
             l1 = "Tonight"; v1 = sumUntil(today.plusDays(1).atTime(7, 0), start)
             l2 = "Tomorrow"; v2 = sumUntil(today.plusDays(1).atTime(19, 0), indexAt(today.plusDays(1).atTime(7, 0)))
         }
-        val days = (0 until minOf(7, dTimes.length())).map { Day(dTimes.getString(it), dSnow.getOrElse(it) { 0.0 }) }
+        // whole days from the same hourly snow, like the website's 10-day list; a day with too few hours uses the models' daily total
+        val dayTotals = HashMap<String, Pair<Double, Int>>()
+        tl.forEachIndexed { i, t ->
+            val day = LocalDateTime.parse(t).minusHours(1).toLocalDate().toString()   // each value covers the hour before its stamp
+            val x = dayTotals[day] ?: (0.0 to 0); dayTotals[day] = (x.first + snow[i]) to (x.second + 1)
+        }
+        val days = (0 until minOf(7, dTimes.length())).map {
+            val day = dTimes.getString(it); val x = dayTotals[day]
+            Day(day, if (x != null && x.second >= 20) x.first else dSnow.getOrElse(it) { 0.0 })
+        }
         return SpotSnow(s, sumHours(24), sumHours(72), l1, v1, l2, v2, days, null)
     }
 
@@ -175,19 +285,27 @@ object Fetch {
             .values.map { g -> g.maxBy { it.pop } }
         if (picked.isEmpty()) return null
         val places = listOf(home.lat to home.lon) + picked.map { it.lat to it.lon }
+        // the same hour-by-hour snow as the forecast: NWS first, then the 4-model average
         val url = "https://api.open-meteo.com/v1/forecast?" + coords(places) +
-            "&daily=snowfall_sum&past_days=3&forecast_days=4&models=ecmwf_ifs&precipitation_unit=inch&timezone=auto"
+            "&hourly=snowfall&past_days=3&forecast_days=5&models=$MODEL_LIST&precipitation_unit=inch&timezone=auto"
         val fc = many(retry { get(url, 20_000) })
         if (fc.size != places.size) throw RuntimeException("bad response")
-        fun sums(o: JSONObject): Pair<Double, Double> {
-            val a = merged(o.optJSONObject("daily"), "snowfall_sum")
-            return (0..2).sumOf { a.getOrElse(it) { 0.0 } } to (3..6).sumOf { a.getOrElse(it) { 0.0 } }
+        val extra = parallel(places.map { (la, lo) -> { nws(la, lo) } } + places.map { (la, lo) -> { ground(la, lo) } }, 20_000)
+        val nwsAll = extra.take(places.size).map { it as Nws? }
+        val groundAll = extra.drop(places.size).map { it as Double? }
+        val now = Instant.now()
+        // the 72 hours before and after the top of this hour, the same hours as "3 days" everywhere else
+        fun sums(i: Int): Pair<Double, Double> {
+            val hr = blend(fc[i], nwsAll[i]); val idx = nowIndex(hr.times, hr.off, now)
+            var past = 0.0; var next = 0.0
+            for (k in maxOf(0, idx - 71)..idx) if (k < hr.snow.size) past += hr.snow[k]
+            for (k in idx + 1..idx + 72) if (k < hr.snow.size) next += hr.snow[k]
+            return past to next
         }
-        val groundAll = places.map { (la, lo) -> try { ground(la, lo) } catch (e: Exception) { null } }
-        val (hp, hn) = sums(fc[0])
+        val (hp, hn) = sums(0)
         val homeScore = (groundAll[0] ?: 0.0) + hp + 0.5 * hn
         val ranked = picked.mapIndexed { i, t ->
-            val (p, n) = sums(fc[i + 1]); val g = groundAll[i + 1]
+            val (p, n) = sums(i + 1); val g = groundAll[i + 1]
             Triple(t, (g ?: 0.0) + p + 0.5 * n, Triple(g, p, n))
         }.sortedByDescending { it.second }
         val top = ranked.first()

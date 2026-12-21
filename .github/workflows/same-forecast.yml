@@ -1,0 +1,30 @@
+# Fails a pull request if Glencoe's 3-day snow total differs between the forecast up top, Your spots,
+# Best direction to ride and the Android widgets. Uses made-up forecast data, so it needs no weather service.
+name: Same forecast everywhere
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  website:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-save --no-package-lock playwright@1.63.0 && npx playwright install --with-deps chromium
+      - run: node tools/checks/same-forecast.mjs
+      - name: The widget test's data matches the check
+        run: git diff --exit-code tools/checks/fixtures
+  widgets:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - run: cd android && ./gradlew --no-daemon :widgets:testDebugUnitTest --tests '*SameForecastTest*'
