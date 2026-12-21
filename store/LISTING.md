@@ -22,7 +22,7 @@ Snow Outlook shows how much snow is coming to the places you ride and ski, witho
 
 • Next 24 hours, 3 days and 7 days at a glance, on a snow stake that fills in day by day
 • A 10-day list with the week's snowiest day marked in orange, plus an hour-by-hour strip for the next two days
-• Forecasts lead with the ECMWF model (the European model, the one Windy shows first) and check it against three other models (GFS, Canadian and ICON), so you can see how much they agree: high, medium or low confidence
+• In the US, snow amounts follow the National Weather Service forecast, then the average of four weather models (ECMWF, GFS, Canadian and ICON), the same numbers everywhere in the app and on the widgets, with how much the models agree: high, medium or low confidence
 • Snow on the ground from NOAA's National Snow Analysis (lower 48 states)
 • Best direction to ride: checks towns around your home spot and tells you which way has the most snow on the ground plus recent and coming snow
 • Your spots side by side, most snow first
