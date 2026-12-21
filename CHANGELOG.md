@@ -6,6 +6,14 @@ Every change to Snow Outlook is listed here, newest first. Version numbers follo
 
 Nothing yet.
 
+## [2.6.0] - 2026-12-21
+
+### Added
+- **On ground, measured:** snow on the ground as people actually measured it. This is the middle of the latest reports from CoCoRaHS volunteers and co-op weather observers within about 15 miles (30 if no one closer reported), with the day it was measured.
+
+### Fixed
+- NOAA's snow-on-the-ground estimate comes in whole centimeters, so the app showed false precision: 3 cm became "1.2 in" at Glencoe when the observer there measured 1.0. It's now rounded to the nearest half inch and labeled "NOAA est.". It can also lag a day behind fresh snow up north, which is another reason to show what was measured.
+
 ## [2.5.1] - 2026-12-21
 
 ### Fixed
@@ -93,6 +101,7 @@ Nothing yet.
 - Wind chill, gusts and active National Weather Service alerts (US).
 - Installs to a phone's home screen and reopens without signal, showing the last forecast it loaded.
 
+[2.6.0]: https://github.com/dbpeterson320/snow-outlook/pull/12
 [2.5.1]: https://github.com/dbpeterson320/snow-outlook/pull/13
 [2.3.1]: https://github.com/dbpeterson320/snow-outlook/pull/6
 [2.3.0]: https://github.com/dbpeterson320/snow-outlook/pull/5

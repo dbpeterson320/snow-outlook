@@ -218,8 +218,8 @@ main h2{font-size:1.45rem;margin-bottom:.5rem}
 </main>
 
 <footer class="wrap foot">
-  <p id="source">In the US, snow amounts come from the National Weather Service forecast for as far ahead as it goes, usually the next few days. Its forecasters start from the models and adjust for things like warm ground, so it matches local forecasts. After that, and outside the US, snow amounts are the average of four weather models: ECMWF (the European model Windy shows first), GFS (US), Canadian and ICON (German). How far apart those four are sets the confidence. The models come from <a href="https://open-meteo.com/">Open-Meteo</a> (weather data by Open-Meteo.com, CC BY 4.0). Snow on the ground comes from NOAA’s daily <a href="https://www.nohrsc.noaa.gov/nsa/">National Snow Analysis</a>, which blends weather-station and satellite reports with a snow model; outside the lower 48 it’s a model estimate. Alerts come from the US <a href="https://www.weather.gov/">National Weather Service</a>. Town names and places are from <a href="https://www.geonames.org/">GeoNames</a> (CC BY 4.0). Snow totals more than a week out change a lot, so treat them as an outlook.</p>
-  <p class="ver">Snow Outlook 2.5.1 · <a href="https://github.com/dbpeterson320/snow-outlook/blob/main/CHANGELOG.md">What’s new</a> · <a href="privacy.html">Privacy</a></p>
+  <p id="source">In the US, snow amounts come from the National Weather Service forecast for as far ahead as it goes, usually the next few days. Its forecasters start from the models and adjust for things like warm ground, so it matches local forecasts. After that, and outside the US, snow amounts are the average of four weather models: ECMWF (the European model Windy shows first), GFS (US), Canadian and ICON (German). How far apart those four are sets the confidence. The models come from <a href="https://open-meteo.com/">Open-Meteo</a> (weather data by Open-Meteo.com, CC BY 4.0). Snow on the ground: “On ground” is the middle of the latest reports from CoCoRaHS volunteers and co-op weather observers within about 15 miles, from the Regional Climate Centers’ <a href="https://www.rcc-acis.org/">ACIS</a>. “NOAA est.” is NOAA’s daily <a href="https://www.nohrsc.noaa.gov/nsa/">National Snow Analysis</a>, which blends those reports and satellites with a snow model; it comes in whole centimeters, so it’s rounded to the nearest half inch, and it can lag a day behind fresh snow. Outside the lower 48 it’s a model estimate. Alerts come from the US <a href="https://www.weather.gov/">National Weather Service</a>. Town names and places are from <a href="https://www.geonames.org/">GeoNames</a> (CC BY 4.0). Snow totals more than a week out change a lot, so treat them as an outlook.</p>
+  <p class="ver">Snow Outlook 2.6.0 · <a href="https://github.com/dbpeterson320/snow-outlook/blob/main/CHANGELOG.md">What’s new</a> · <a href="privacy.html">Privacy</a></p>
 </footer>
 
 <script>
@@ -600,17 +600,57 @@ main h2{font-size:1.45rem;margin-bottom:.5rem}
         if (r.layerId === 2) asOf = nsaTime(a.idp_validtime);
       });
       if (depth == null || !isFinite(depth) || depth < 0) return null;     // -99999 is open water or no data
-      return { inches: depth * 39.3701, asOf: asOf };
+      // NOAA serves depth in whole centimeters, so 3 cm could be anything from 1.0 to 1.4 in. Round to the
+      // nearest half inch rather than show a precision it doesn't have (it read 1.2 in at Glencoe when the
+      // observer there measured 1.0, Dec 14, 2026).
+      return { inches: Math.round(depth * 39.3701 * 2) / 2, asOf: asOf };
+    });
+  }
+  // What people actually measured nearby: CoCoRaHS volunteers and co-op observers (the same reports NOAA uses),
+  // from the climate centers' ACIS service. The latest day anyone within about 15 miles reported, middle value.
+  var ACIS = 'https://data.rcc-acis.org/MultiStnData';
+  function ymdLocal(d) { var p = function (n) { return (n < 10 ? '0' : '') + n; }; return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()); }
+  function fetchMeasured(lat, lon, wide) {
+    if (!inLower48(lat, lon)) return Promise.resolve(null);
+    var dy = wide ? 0.44 : 0.22, dx = dy / Math.cos(lat * Math.PI / 180);
+    var now = new Date(), start = new Date(now.getTime() - 3 * 86400000);
+    var p = new URLSearchParams({
+      bbox: [lon - dx, lat - dy, lon + dx, lat + dy].map(function (v) { return v.toFixed(3); }).join(','),
+      sdate: ymdLocal(start), edate: ymdLocal(now), elems: 'snwd', meta: 'name,ll'
+    });
+    return getJSON(ACIS + '?' + p.toString(), 12000).then(function (j) {
+      var days = [], d0 = new Date(start.getTime());
+      for (var k = 0; k < 4; k++) { days.push(ymdLocal(new Date(d0.getTime() + k * 86400000))); }
+      // Each observer's latest report; then everyone who reported on the newest day or the day before.
+      // One day alone can be a few lakeshore reports (Duluth, Dec 14: 0, 0, 0, 1, 2 in).
+      var reps = [];
+      ((j && j.data) || []).forEach(function (st) {
+        var vals = (st && st.data) || [];
+        for (var i = vals.length - 1; i >= 0; i--) {
+          var raw = String(vals[i] && vals[i][0] != null ? vals[i][0] : vals[i]).trim(), v = raw === 'T' ? 0 : parseFloat(raw);
+          if (raw === 'M' || raw === '' || !isFinite(v) || v < 0) continue;
+          reps.push({ i: i, v: v });
+          break;
+        }
+      });
+      if (!reps.length) return wide ? null : fetchMeasured(lat, lon, true);
+      var top = Math.max.apply(null, reps.map(function (x) { return x.i; }));
+      var day = days[top], v = reps.filter(function (x) { return x.i >= top - 1; }).map(function (x) { return x.v; }).sort(function (a, b) { return a - b; });
+      var mid = v.length % 2 ? v[(v.length - 1) / 2] : (v[v.length / 2 - 1] + v[v.length / 2]) / 2;
+      return { inches: mid, day: day, n: v.length, miles: wide ? 30 : 15 };
     });
   }
   function loadGround(s, force) {
     var g = ground[s.id];
     if (!force && g && Date.now() - g.at < GROUND_FRESH_MS) return Promise.resolve();
-    return fetchGround(s.lat, s.lon).then(function (r) {
-      if (r) ground[s.id] = { inches: r.inches, asOf: r.asOf, at: Date.now() };
+    return Promise.all([
+      fetchGround(s.lat, s.lon).catch(function () { return g && g.inches != null ? { inches: g.inches, asOf: g.asOf } : null; }),
+      fetchMeasured(s.lat, s.lon).catch(function () { return g && g.meas ? g.meas : null; })
+    ]).then(function (r) {
+      if (r[0] || r[1]) ground[s.id] = { inches: r[0] ? r[0].inches : null, asOf: r[0] ? r[0].asOf : null, meas: r[1] || null, at: Date.now() };
       else delete ground[s.id];
       store.set(GROUND_KEY, ground);
-    }).catch(function () { /* keep the last reading, or fall back to the model estimate */ }).then(render);
+    }).then(render);
   }
 
   /* ---------- the National Weather Service's snow forecast (US) ---------- */
@@ -1334,15 +1374,20 @@ main h2{font-size:1.45rem;margin-bottom:.5rem}
     }, [ticks, el('div', { class: 'pole' }, [layers, el('div', { class: 'cap', style: 'bottom:' + capPct.toFixed(2) + '%' })])]);
     lastHeroKey = heroKey;
 
-    var g = ground[s.id], groundRow = null;
-    if (g && src !== 'accuweather') {
-      groundRow = el('div', null, [el('dt', { text: 'On the ground' + (g.asOf ? ', ' + monthDay(new Date(g.asOf).toISOString().slice(0, 10)) : '') }), el('dd', { text: fmtIn(g.inches) + ' in' })]);
-    } else if (m.depth != null) {
+    var g = ground[s.id], groundRow = null, measRow = null;
+    if (g && g.meas && src !== 'accuweather') {
+      // Measured by people near this spot comes first: it's what you'd see walking outside.
+      measRow = el('div', null, [el('dt', { text: 'On ground, ' + weekday(g.meas.day), title: 'Measured by weather observers within ' + g.meas.miles + ' miles (' + g.meas.n + ' report' + (g.meas.n === 1 ? '' : 's') + ')' }), el('dd', { text: fmtIn(g.meas.inches) + ' in' })]);
+    }
+    if (g && g.inches != null && src !== 'accuweather') {
+      groundRow = el('div', null, [el('dt', { text: (measRow ? 'NOAA est.' : 'On ground') + (g.asOf ? ', ' + weekday(new Date(g.asOf).toISOString().slice(0, 10)) : '') }), el('dd', { text: fmtIn(g.inches) + ' in' })]);
+    } else if (!measRow && m.depth != null) {
       groundRow = el('div', null, [el('dt', { text: 'On the ground, model est.' }), el('dd', { text: fmtIn(m.depth) + ' in' })]);
     }
     var stats = el('dl', { class: 'stats' }, [
       el('div', null, [el('dt', { text: 'Next 24 hours' }), el('dd', { text: fmtIn(m.next24) + ' in' })]),
       el('div', null, [el('dt', { text: 'Next 3 days' }), el('dd', { text: fmtIn(m.next72) + ' in' })]),
+      measRow,
       groundRow
     ]);
     hero.append(el('div', { class: 'stakewrap' }, [

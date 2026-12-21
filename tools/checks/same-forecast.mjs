@@ -150,6 +150,9 @@ async function scenario(browser, base, name, nowIso, { nwsDown = false, nwsHours
       return route.fulfill({ json: { properties: { snowfallAmount: { uom: 'wmoUnit:mm', values: nwsPeriods(la, lo, nowMs, nwsHours) } } } });
     }
     if (u.hostname === 'api.weather.gov' && u.pathname.startsWith('/alerts/')) return route.fulfill({ json: { features: [] } });
+    if (u.hostname === 'data.rcc-acis.org') {   // snow on the ground measured by observers (2.6.0)
+      return route.fulfill({ json: { data: [1.5, 2, 2, 2.5].map((v, k) => ({ meta: { name: 'Observer ' + (k + 1) }, data: [['1'], ['1'], [String(v)], ['M']] })) } });
+    }
     if (u.hostname === 'mapservices.weather.noaa.gov') {
       return route.fulfill({ json: { results: [{ layerId: 3, attributes: { 'Service Pixel Value': '0.05' } }, { layerId: 2, attributes: { idp_validtime: '12/21/2026 12:00:00 PM' } }] } });
     }
