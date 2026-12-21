@@ -439,7 +439,7 @@ summary{cursor:pointer;min-height:2.4rem;display:flex;align-items:center;font-si
   function loadTrails() {
     return getJSON('trails.json', 12000).then(function (j) {
       trailsChecked = j.checked;
-      trails = j.trails.map(function (t) { t.grid = null; t.trail = true; return t; });
+      trails = j.trails.map(function (t) { t.id = 'trail-' + t.id; t.grid = null; t.trail = true; return t; });   // 'trail-' because some share a town's name
     }).catch(function () { trails = trails || []; });
   }
   function refresh() {

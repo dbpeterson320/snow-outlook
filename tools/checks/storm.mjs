@@ -22,9 +22,9 @@ const server = http.createServer((q, r) => {
 await new Promise((ok) => server.listen(0, ok));
 const iso = (t) => new Date(t).toISOString().replace('.000Z', '+00:00');
 
-function grid(from) {
+function grid(from, times = 1) {
   const values = [], hourly = [];
-  for (let t = from; t < Date.UTC(2026, 11, 29); t += 6 * H) values.push({ validTime: iso(t) + '/PT6H', value: MM * 6 });
+  for (let t = from; t < Date.UTC(2026, 11, 29); t += 6 * H) values.push({ validTime: iso(t) + '/PT6H', value: MM * 6 * times });
   for (let t = from; t < Date.UTC(2026, 11, 29); t += H) hourly.push({ validTime: iso(t) + '/PT1H', value: 40 });
   return { properties: { updateTime: iso(from), snowfallAmount: { uom: 'wmoUnit:mm', values }, windGust: { values: hourly }, temperature: { values: hourly.map((v) => ({ ...v, value: -10 })) }, windChill: { values: [] } } };
 }
@@ -42,7 +42,7 @@ async function run(name, now, opt, expect) {
     const u = new URL(r.request().url());
     if (u.hostname === 'api.weather.gov') {
       if (opt.nws === false) return r.abort();
-      if (u.pathname.startsWith('/gridpoints/')) return r.fulfill({ json: grid(opt.nwsFrom) });
+      if (u.pathname.startsWith('/gridpoints/')) return r.fulfill({ json: grid(opt.nwsFrom, u.pathname.endsWith('/1,1') ? 2 : 1) });   // trail spots get double, so a mix-up with a town shows
       if (u.pathname.startsWith('/points/')) return r.fulfill({ json: { properties: { forecastGridData: 'https://api.weather.gov/gridpoints/MPX/1,1' } } });
       if (u.pathname.startsWith('/alerts/')) return r.fulfill({ json: { features: [] } });
     }
@@ -50,7 +50,7 @@ async function run(name, now, opt, expect) {
     if (u.hostname === 'data.rcc-acis.org') return r.fulfill({ json: { data: [{ meta: { ll: [-94.15, 44.77] }, data: [['1'], ['T'], ['M'], ['M']] }] } });
     return r.abort();
   });
-  await page.goto(`http://localhost:${server.address().port}/storm/#thu-glencoe`);
+  await page.goto(`http://localhost:${server.address().port}/storm/#thu-${opt.town || 'glencoe'}`);
   await page.clock.runFor(100);
   await page.waitForFunction(() => /Checked|Couldn’t/.test(document.querySelector('#pick').textContent), null, { timeout: 15000, polling: 50 });
   const got = await page.evaluate(() => ({ big: document.querySelector('.big')?.innerText.replace(/\s+/g, ' ') || document.querySelector('#pick').innerText, wide: document.documentElement.scrollWidth > innerWidth }));
@@ -67,6 +67,8 @@ await run('before the storm, models down', before, { nwsFrom: before, models: fa
 await run('mid-storm, models fill the hours NWS has dropped', noonWed, { nwsFrom: noonWed }, inches(past * 0.15 + (hours - past) * 0.2));
 await run('mid-storm, models down: no total rather than a low one', noonWed, { nwsFrom: noonWed, models: false }, 'Can’t total the snow right now');
 await run('NWS down: average of the models', before, { nws: false }, inches(hours * 0.15));
+await run('Le Sueur shows the town, not the county trails', before, { nwsFrom: before, town: 'le-sueur' }, inches(hours * 0.2));
+await run('Goodhue shows the town, not the county trails', before, { nwsFrom: before, town: 'goodhue' }, inches(hours * 0.2));
 await run('everything down', before, { nws: false, models: false }, 'Couldn’t reach the weather services. Check your signal, then tap Refresh.');
 await browser.close(); server.close();
 if (bad) { console.error(bad + ' failed'); process.exit(1); }
