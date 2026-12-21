@@ -6,6 +6,14 @@ Every change to Snow Outlook is listed here, newest first. Version numbers follo
 
 Nothing yet.
 
+## [2.7.0] - 2026-12-21
+
+### Added
+- **Storm ride tracker,** a page you can text to friends for the Dec 23-24 storm: https://dbpeterson320.github.io/snow-outlook/storm/. Pick a day and it shows the closest towns within about 2 hours of Glencoe with enough new snow for ditch riding, on a list and a map.
+- It uses the same snow recipe as the rest of the app (National Weather Service first, then the average of 4 weather models) and shows how the other forecasts compare. It also shows wind, cold, measured snow, weather alerts and what the forecasters are saying, and checks again every 15 minutes while it's open.
+- "Text this plan" sends a link that opens on the same day and town.
+- Trail systems to watch, with their last known status, and the ditch riding rules.
+
 ## [2.6.0] - 2026-12-21
 
 ### Added
@@ -101,6 +109,7 @@ Nothing yet.
 - Wind chill, gusts and active National Weather Service alerts (US).
 - Installs to a phone's home screen and reopens without signal, showing the last forecast it loaded.
 
+[2.7.0]: https://github.com/dbpeterson320/snow-outlook/pull/14
 [2.6.0]: https://github.com/dbpeterson320/snow-outlook/pull/12
 [2.5.1]: https://github.com/dbpeterson320/snow-outlook/pull/13
 [2.3.1]: https://github.com/dbpeterson320/snow-outlook/pull/6

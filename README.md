@@ -8,6 +8,7 @@ A small web app that shows snowfall forecasts for the places you ride and ski. A
 - In the US, snow amounts come from the National Weather Service forecast, then the average of four models; shows how much the models agree (high, medium or low confidence)
 - Snow on the ground from NOAA's National Snow Analysis (lower 48)
 - Best direction to ride: nearby towns within 25, 50 or 75 miles, ranked by snow on the ground plus recent and coming snow
+- [Storm ride tracker](https://dbpeterson320.github.io/snow-outlook/storm/) for the Dec 23-24, 2026 storm, in `storm/`; trail status is updated by hand in `storm/trails.json`
 - Reopens without signal, showing the last forecast it loaded
 
 There is no build step, no account and no API key. Everything is in `index.html`, with `towns/` (US towns of 1,000+ people, one file per state), `sw.js` for offline use and `manifest.webmanifest` plus `icons/` for the home screen.

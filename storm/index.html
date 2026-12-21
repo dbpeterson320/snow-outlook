@@ -1,0 +1,642 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#10243A">
+<meta name="description" content="Where to ride snowmobiles after the Dec 23, 2026 storm: live National Weather Service snow totals within 2 hours of Glencoe, Minnesota.">
+<meta property="og:title" content="Storm ride tracker">
+<meta property="og:description" content="Where to ride after Wednesday’s storm: live snow totals within 2 hours of Glencoe.">
+<meta property="og:image" content="https://dbpeterson320.github.io/snow-outlook/icons/icon-512.png">
+<link rel="icon" href="../icons/icon-192.png">
+<title>Storm ride tracker</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+/* Same colors and type as Snow Outlook (../index.html) */
+:root{
+  --snow:#F2F5F9; --drift:#FFFFFF; --shadow:#D5DEEA; --ink:#10243A; --slate:#51667D;
+  --flake:#2F6DB5; --blaze:#E8590C; --blaze-ink:#C2410C;
+  --band:#10243A; --band-ink:#F2F5F9; --band-muted:#A9BBD0; --band-rule:rgba(255,255,255,.17);
+  /* snow amount, light to dark: under 2, 2-4, 4-6, 6-8, 8+ inches */
+  --s0:#E1E9F2; --s1:#BFD4EC; --s2:#8DB4E0; --s3:#2F6DB5; --s4:#143F75;
+  --t0:#10243A; --t1:#10243A; --t2:#10243A; --t3:#FFFFFF; --t4:#FFFFFF;
+  --condensed:"Barlow Condensed","Roboto Condensed","Arial Narrow","Helvetica Neue",Arial,sans-serif;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --snow:#0E1B2B; --drift:#16283C; --shadow:#27405A; --ink:#EAF0F7; --slate:#9DB0C6;
+    --flake:#7FB2EA; --blaze:#FF8A3D; --blaze-ink:#FF8A3D; --band:#081320;
+    --s0:#1B3046; --s1:#264666; --s2:#37658F; --s3:#7FB2EA; --s4:#DCEBFB;
+    --t0:#EAF0F7; --t1:#EAF0F7; --t2:#FFFFFF; --t3:#10243A; --t4:#10243A;
+  }
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--snow);color:var(--ink);font:400 1rem/1.45 "Barlow","Helvetica Neue",Arial,sans-serif}
+h1,h2,h3{font-family:var(--condensed);font-weight:600;margin:0}
+p{margin:0}
+button{font:inherit;color:inherit;cursor:pointer}
+a{color:inherit}
+:focus-visible{outline:3px solid var(--blaze);outline-offset:2px}
+[hidden]{display:none !important}
+.wrap{max-width:44rem;margin:0 auto;padding:0 1.1rem}
+
+.band{background:var(--band);color:var(--band-ink);padding:calc(1rem + env(safe-area-inset-top, 0px)) 0 1.4rem}
+.top{display:flex;justify-content:space-between;align-items:center;gap:1rem}
+h1{font-size:1.55rem;letter-spacing:.01em}
+.plain{background:none;border:0;padding:.5rem 0;text-align:left;min-height:2.75rem;text-decoration:underline;text-underline-offset:.2em}
+.days{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:.4rem;margin-top:.5rem}
+.days button{min-height:3.1rem;padding:.25rem 0;border-radius:.5rem;border:1.5px solid rgba(255,255,255,.38);background:transparent;line-height:1.15}
+.days b{display:block;font-family:var(--condensed);font-size:1.2rem;font-weight:600}
+.days span{font-size:.82rem;color:var(--band-muted)}
+.days button[aria-pressed="true"]{background:var(--band-ink);border-color:var(--band-ink);color:#10243A}
+.days button[aria-pressed="true"] span{color:#51667D}
+.pick{margin-top:1.2rem}
+.pick .why{color:var(--band-muted)}
+.pick h2{font-size:2.1rem;line-height:1.05}
+.big{display:flex;align-items:baseline;gap:.35rem;font-family:var(--condensed);line-height:.9;margin-top:.8rem}
+.num{font-size:5rem;font-weight:700}
+.unit{font-size:1.5rem;font-weight:500}
+.biglabel{margin:.35rem 0 .8rem;color:var(--band-muted)}
+.moved{margin:-.4rem 0 .8rem}
+.stats{margin:0}
+.stats div{display:flex;justify-content:space-between;align-items:baseline;gap:.75rem;padding:.4rem 0;border-top:1px solid var(--band-rule)}
+.stats dt{color:var(--band-muted)}
+.stats dd{margin:0;font-family:var(--condensed);font-size:1.25rem;font-weight:600;text-align:right}
+.acts{display:flex;gap:.6rem;margin-top:.9rem}
+.acts>*{flex:1;display:flex;align-items:center;justify-content:center;min-height:2.9rem;padding:0 .6rem;border-radius:.4rem;font-weight:600;text-decoration:none;text-align:center}
+.go{border:0;background:var(--blaze);color:#fff}
+@media (prefers-color-scheme: dark){.go{color:#10243A}}
+.line{border:1.5px solid rgba(255,255,255,.45);background:none}
+.meta{margin-top:.9rem;font-size:.9rem;color:var(--band-muted)}
+
+main section{margin-top:1.9rem}
+main h2{font-size:1.45rem;margin-bottom:.35rem}
+.sub{color:var(--slate);font-size:.92rem;margin-bottom:.6rem}
+.alert{margin-top:1.1rem;padding:.75rem .95rem;background:var(--drift);border-left:5px solid var(--blaze)}
+.alert strong{font-family:var(--condensed);font-size:1.2rem;font-weight:600}
+.alert p{font-size:.92rem;color:var(--slate)}
+summary{cursor:pointer;min-height:2.4rem;display:flex;align-items:center;font-size:.92rem;font-weight:600;color:var(--blaze-ink)}
+.alert details p{margin-top:.45rem}
+.km{margin:0;padding-left:1.15rem}
+.km li{margin-top:.4rem}
+
+.map{display:block;width:100%;height:auto;background:var(--drift);border-radius:.5rem}
+.ring{fill:none;stroke:var(--shadow);stroke-width:1.5;stroke-dasharray:4 4}
+.ringt{fill:var(--slate);font:500 13px "Barlow",Arial,sans-serif;text-anchor:middle}
+.dot{cursor:pointer}
+.dot circle.d{stroke:var(--drift);stroke-width:2}
+.dot text{font:600 12.5px "Barlow Condensed","Arial Narrow",Arial,sans-serif;text-anchor:middle}
+.dot .sel{fill:none;stroke:var(--blaze);stroke-width:3}
+.dot:focus-visible{outline:none}
+.dot:focus-visible circle.d{stroke:var(--blaze)}
+.far{opacity:.38}
+.s0{fill:var(--s0)}.s1{fill:var(--s1)}.s2{fill:var(--s2)}.s3{fill:var(--s3)}.s4{fill:var(--s4)}
+.t0{fill:var(--t0)}.t1{fill:var(--t1)}.t2{fill:var(--t2)}.t3{fill:var(--t3)}.t4{fill:var(--t4)}
+.key{display:flex;gap:2px;margin-top:.5rem;font-size:.82rem;color:var(--slate)}
+.key span{flex:1;text-align:center}
+.key i{display:block;height:.55rem;margin-bottom:.2rem}
+.key span:first-child i{border-radius:4px 0 0 4px}.key span:last-child i{border-radius:0 4px 4px 0}
+
+.ctl{display:flex;flex-wrap:wrap;align-items:center;gap:.4rem .6rem;margin:.2rem 0 .6rem;font-size:.95rem;color:var(--slate)}
+.seg{display:inline-flex;border:1.5px solid var(--shadow);border-radius:.35rem;overflow:hidden}
+.seg button{min-height:2.75rem;min-width:3.2rem;padding:0 .7rem;border:0;background:var(--drift);color:var(--ink)}
+.seg button+button{border-left:1.5px solid var(--shadow)}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--snow);font-weight:600}
+.list{list-style:none;margin:0;padding:0}
+.list button{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 .8rem;align-items:center;width:100%;padding:.6rem 0;border:0;border-top:1px solid var(--shadow);background:none;text-align:left}
+.list b{font-weight:600}
+.list small{display:block;font-size:.88rem;color:var(--slate)}
+.list .amt{font-family:var(--condensed);font-size:1.45rem;font-weight:600;white-space:nowrap}
+.list .amt small{display:inline;font-size:.9rem;margin-left:.15rem}
+.list button[aria-current="true"] b{color:var(--blaze-ink)}
+.more{border-top:1px solid var(--shadow);width:100%;text-align:left}
+
+.bars{margin:0}
+.bars div{display:grid;grid-template-columns:7.6rem minmax(0,1fr) 3.4rem;gap:.6rem;align-items:center;padding:.38rem 0}
+.bars dt{font-size:.95rem}
+.bars dd{margin:0}
+.bars .b{height:.8rem}
+.bars i{display:block;height:100%;min-width:2px;background:var(--flake);border-radius:0 4px 4px 0}
+.bars .v{font-family:var(--condensed);font-size:1.2rem;font-weight:600;text-align:right}
+.bars .main dt{font-weight:600}
+.bars .main i{background:var(--blaze)}
+
+.trail{padding:.9rem 0;border-top:1px solid var(--shadow)}
+.trail h3{font-size:1.25rem;line-height:1.15}
+.trail p{margin-top:.25rem}
+.trail .where{color:var(--slate);font-size:.92rem}
+.tag{display:inline-flex;align-items:center;gap:.4rem;margin-top:.4rem;font-weight:600;font-size:.95rem}
+.tag svg{flex:none}
+.trail .links{display:flex;flex-wrap:wrap;gap:0 1.2rem}
+.trail .links a{display:inline-flex;align-items:center;min-height:2.75rem;font-weight:600}
+.rules{margin:0;padding-left:1.15rem}
+.rules li{margin-top:.45rem}
+.foot{margin-top:2.2rem;padding-top:1rem;padding-bottom:3rem;font-size:.88rem;color:var(--slate)}
+.foot p{padding-top:.8rem;border-top:1px solid var(--shadow)}
+.foot p+p{border-top:0}
+</style>
+</head>
+<body>
+
+<header class="band">
+  <div class="wrap">
+    <div class="top">
+      <h1>Storm ride tracker</h1>
+      <button id="refresh" class="plain" type="button">Refresh</button>
+    </div>
+    <div id="days" class="days" role="group" aria-label="Ride day"></div>
+    <section id="pick" class="pick" aria-live="polite"></section>
+  </div>
+</header>
+
+<main class="wrap">
+  <div id="alerts"></div>
+  <section id="ditch"></section>
+  <section id="mapsec">
+    <h2>Snow by town</h2>
+    <p id="mapsub" class="sub"></p>
+    <div id="map"></div>
+    <div id="key" class="key" aria-hidden="true"></div>
+  </section>
+  <section id="agree"></section>
+  <section id="trails"></section>
+  <section id="talk"></section>
+  <section>
+    <h2>Ditch rules in Minnesota</h2>
+    <ul class="rules">
+      <li>Ride the bottom or outside slope of state and county road ditches. Stay off the road, the shoulder and the inside slope.</li>
+      <li>No riding along interstates or freeways.</li>
+      <li>After dark, use the right-hand ditch, going the same way as traffic.</li>
+      <li>The limit is 50 mph or the posted road speed, whichever is lower.</li>
+      <li>You need permission to leave the ditch onto farmland, posted or not.</li>
+      <li>Metro rules: in Anoka, Carver, Dakota, Hennepin, Ramsey, Scott and Washington counties you need permission to ride any land you don’t own. Ask the sheriff there about ditches.</li>
+      <li>Towns set their own rules. Glencoe’s city code has a nighttime curfew, 10 PM to 7 AM most nights.</li>
+    </ul>
+    <p class="sub" style="margin-top:.7rem">From the <a href="https://files.dnr.state.mn.us/rlp/regulations/snowmobile/snowmobileregs.pdf">2026-27 DNR snowmobile rules</a>. Check there before you ride.</p>
+  </section>
+</main>
+
+<footer class="wrap foot">
+  <p>Snow totals are new snow from this storm, starting Tuesday 6 PM. They come from the National Weather Service, and from the average of four weather models (via <a href="https://open-meteo.com/">Open-Meteo</a>) for any hours it doesn’t cover. Snow on the ground is what CoCoRaHS and co-op observers measured. Snow settles, and wind blows it around, so ditches will vary.</p>
+  <p>Drive times are estimates for dry roads without a trailer. Check <a href="https://511mn.org/">511mn.org</a> before you tow.</p>
+  <p>Part of <a href="../">Snow Outlook</a>.</p>
+</footer>
+
+<script>
+(function () {
+  'use strict';
+  var H = 3600000;
+  var HOME = { lat: 44.769, lon: -94.152 };
+  // Everything is on Central Standard Time (UTC-6), whatever the phone is set to.
+  function cst(day, hour) { return Date.UTC(2026, 11, day, hour + 6); }
+  var STORM_FROM = cst(22, 18);
+  // cut: snow counted up to here. ride: hours used for wind and cold. max: longest drive suggested, in minutes.
+  var DAYS = [
+    { id: 'wed', name: 'Wed', date: 'Dec 23', cut: cst(23, 15), by: 'Wed 3 PM', ride: [cst(23, 12), cst(23, 18)], max: 45 },
+    { id: 'thu', name: 'Thu', date: 'Dec 24', cut: cst(24, 9), by: 'Thu 9 AM', ride: [cst(24, 9), cst(24, 17)], max: 120 },
+    { id: 'fri', name: 'Fri', date: 'Dec 25', cut: cst(25, 9), by: 'Fri 9 AM', ride: [cst(25, 9), cst(25, 17)], max: 120 },
+    { id: 'sat', name: 'Sat', date: 'Dec 26', cut: cst(26, 9), by: 'Sat 9 AM', ride: [cst(26, 9), cst(26, 17)], max: 120 },
+    { id: 'sun', name: 'Sun', date: 'Dec 27', cut: cst(27, 9), by: 'Sun 9 AM', ride: [cst(27, 9), cst(27, 17)], max: 120 }
+  ];
+  // name, lat, lon, estimated minutes from Glencoe, NWS forecast grid
+  var TOWNS = [["Glencoe",44.769,-94.152,0,"MPX/79,62"],["Norwood Young America",44.774,-93.922,15,"MPX/87,62"],["Arlington",44.608,-94.081,15,"MPX/82,55"],["Hutchinson",44.888,-94.37,20,"MPX/72,68"],["Winthrop",44.543,-94.366,30,"MPX/72,51"],["Watertown",44.964,-93.847,30,"MPX/89,71"],["Cokato",45.076,-94.19,30,"MPX/78,76"],["Belle Plaine",44.623,-93.769,30,"MPX/92,55"],["Le Sueur",44.461,-93.915,35,"MPX/87,48"],["Litchfield",45.127,-94.528,45,"MPX/67,79"],["Buffalo",45.172,-93.875,45,"MPX/88,81"],["St. Peter",44.324,-93.958,45,"MPX/86,41"],["New Prague",44.543,-93.576,45,"MPX/98,52"],["Le Center",44.389,-93.73,50,"MPX/93,44"],["Annandale",45.263,-94.124,50,"MPX/80,85"],["New Ulm",44.312,-94.461,50,"MPX/69,41"],["Olivia",44.776,-94.99,60,"MPX/51,62"],["Mankato",44.159,-94.009,65,"MPX/84,34"],["Becker",45.393,-93.877,65,"MPX/88,91"],["Waterville",44.219,-93.568,70,"MPX/99,37"],["Willmar",45.122,-95.043,75,"MPX/50,78"],["Northfield",44.458,-93.162,80,"MPX/112,48"],["Faribault",44.295,-93.269,80,"MPX/109,40"],["Zimmerman",45.443,-93.59,80,"MPX/97,94"],["Waseca",44.078,-93.507,85,"MPX/101,30"],["Mapleton",43.929,-93.956,85,"MPX/86,23"],["St. Francis",45.387,-93.359,85,"MPX/105,91"],["Foley",45.665,-93.91,90,"MPX/87,104"],["Cannon Falls",44.507,-92.905,95,"MPX/121,50"],["Owatonna",44.084,-93.226,95,"MPX/110,30"],["Kenyon",44.272,-92.985,100,"MPX/118,39"],["Cambridge",45.573,-93.224,105,"MPX/109,100"],["Milaca",45.756,-93.654,105,"MPX/95,108"],["Chisago City",45.374,-92.89,110,"MPX/121,91"],["North Branch",45.511,-92.98,115,"MPX/117,97"],["Goodhue",44.401,-92.624,115,"MPX/130,45"],["Braham",45.723,-93.171,120,"MPX/111,107"]];
+  // Towns in the seven-county metro, where state law wants permission to ride land you don't own (Minn. Stat. 84.90).
+  var METRO = { 'norwood-young-america': 'Carver', 'watertown': 'Carver', 'belle-plaine': 'Scott', 'new-prague': 'Scott', 'st-francis': 'Anoka' };
+  var MODELS = [['ecmwf_ifs', 'ECMWF (Europe)'], ['gfs_seamless', 'GFS (US)'], ['gem_seamless', 'GEM (Canada)'], ['icon_seamless', 'ICON (Germany)']];
+  function slug(s) { return s.toLowerCase().replace(/[^a-z]+/g, '-').replace(/^-|-$/g, ''); }
+  var places = TOWNS.map(function (t) { return { id: slug(t[0]), name: t[0], lat: t[1], lon: t[2], min: t[3], grid: t[4] }; });
+  var trails = [], trailsChecked = null;
+
+  var store = {
+    get: function (k) { try { var v = localStorage.getItem(k); return v ? JSON.parse(v) : null; } catch (e) { return null; } },
+    set: function (k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* private mode or blocked */ } }
+  };
+  var DATA_KEY = 'stormRide.data.v1', LAST_KEY = 'stormRide.last.v1', MIN_KEY = 'stormRide.min.v1', GRID_KEY = 'stormRide.grid.v1', MODEL_KEY = 'stormRide.models.v1';
+  var data = store.get(DATA_KEY);           // { at, nwsAt, rows: { id: { sum, nws, mod, gust, hi, chill } } }
+  if (!data || !data.rows) data = null;
+  var before = store.get(LAST_KEY);         // the forecast the last time it was different: { at, sum: { id: { day: in } } }
+  var grids = store.get(GRID_KEY) || {};
+  var minSnow = [4, 6, 8].indexOf(store.get(MIN_KEY)) >= 0 ? store.get(MIN_KEY) : 6;
+  var ground = null, alerts = null, talk = null, loading = false, failed = false, done = 0, showAll = false;
+  var dayId = null, pickId = null;          // pickId null: use the closest town with enough snow
+
+  function el(tag, props, kids) {
+    var svg = /^(svg|g|circle|text|path|title)$/.test(tag);
+    var n = svg ? document.createElementNS('http://www.w3.org/2000/svg', tag) : document.createElement(tag);
+    Object.keys(props || {}).forEach(function (k) {
+      var v = props[k];
+      if (v == null || v === false) return;
+      if (k === 'text') n.textContent = v;
+      else if (k.slice(0, 2) === 'on') n.addEventListener(k.slice(2), v);
+      else n.setAttribute(k, v === true ? '' : v);
+    });
+    [].concat(kids == null ? [] : kids).forEach(function (c) { if (c != null) n.append(c); });
+    return n;
+  }
+  function $(id) { return document.getElementById(id); }
+  function fill(id, kids) { var n = $(id); n.replaceChildren.apply(n, kids.filter(Boolean)); return n; }
+  function when(ms) { return new Date(ms).toLocaleString('en-US', { weekday: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'America/Chicago' }); }
+  function amt(v) { return v == null ? '–' : v > 0 && v < 0.1 ? 'trace' : v.toFixed(1); }
+  function drive(m) { if (!m) return 'at home'; var h = Math.floor(m / 60), r = m % 60; return 'about ' + (h ? h + ' h' + (r ? ' ' + r + ' min' : '') : r + ' min'); }
+  function day() { return DAYS.filter(function (d) { return d.id === dayId; })[0]; }
+  function row(id) { return data && data.rows[id]; }
+  function snow(p) { var r = row(p.id); return r && r.sum[dayId] != null ? r.sum[dayId] : null; }
+  function allPlaces() { return places.concat(trails); }
+  function byId(id) { return allPlaces().filter(function (p) { return p.id === id; })[0]; }
+
+  /* ---------- getting the data ---------- */
+  function getJSON(url, ms) {
+    var ctl = new AbortController(), timer = setTimeout(function () { ctl.abort(); }, ms || 15000);
+    return fetch(url, { signal: ctl.signal }).then(function (r) {
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return r.json();
+    }).finally(function () { clearTimeout(timer); });
+  }
+  function isoHours(s) {
+    var m = String(s || '').match(/^P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?)?$/);
+    return m ? ((+m[1] || 0) * 24 + (+m[2] || 0) + (+m[3] || 0) / 60) * H : 0;
+  }
+  function periods(layer) {
+    return ((layer && layer.values) || []).map(function (v) {
+      var t = String(v.validTime || '').split('/'), s = Date.parse(t[0]);
+      return { start: s, end: s + isoHours(t[1]), v: v.value };
+    }).filter(function (p) { return isFinite(p.start) && p.end > p.start && p.v != null && isFinite(p.v); });
+  }
+  // NWS snow for each hour, the same way Snow Outlook does it: each forecast period spread evenly over its hours.
+  function snowHours(layer) {
+    var uom = String((layer && layer.uom) || ''), k = /cm$/.test(uom) ? 1 / 2.54 : /in$/.test(uom) ? 1 : 1 / 25.4, out = {};
+    periods(layer).forEach(function (p) {
+      for (var h = Math.floor(p.start / H) * H; h < p.end; h += H) {
+        var lap = Math.min(p.end, h + H) - Math.max(p.start, h);
+        if (lap > 0) out[h] = (out[h] || 0) + Math.max(0, p.v) * k * lap / (p.end - p.start);
+      }
+    });
+    return out;
+  }
+  function pickIn(layer, win, fn) {
+    var v = periods(layer).filter(function (p) { return p.start < win[1] && p.end > win[0]; }).map(function (p) { return p.v; });
+    return v.length ? fn.apply(null, v) : null;
+  }
+  var f = function (c) { return c == null ? null : Math.round(c * 9 / 5 + 32); };
+  function loadGrid(p) {
+    var g = grids[p.id] || p.grid;
+    var url = g ? Promise.resolve('https://api.weather.gov/gridpoints/' + g) : findGrid(p);
+    return url.then(function (u) { return getJSON(u, 20000); }).catch(function () {
+      return findGrid(p).then(function (u) { return getJSON(u, 20000); });   // the grid may have moved, or a hiccup
+    }).then(function (j) {
+      var P = j.properties, r = { hours: snowHours(P.snowfallAmount), at: Date.parse(P.updateTime), gust: {}, hi: {}, chill: {} };
+      DAYS.forEach(function (d) {
+        var g = pickIn(P.windGust, d.ride, Math.max);
+        r.gust[d.id] = g == null ? null : Math.round(g / 1.609);
+        r.hi[d.id] = f(pickIn(P.temperature, d.ride, Math.max));
+        var c = pickIn(P.windChill, d.ride, Math.min);
+        r.chill[d.id] = f(c == null ? pickIn(P.temperature, d.ride, Math.min) : c);
+      });
+      return r;
+    });
+  }
+  function findGrid(p) {
+    return getJSON('https://api.weather.gov/points/' + p.lat.toFixed(4) + ',' + p.lon.toFixed(4), 12000).then(function (j) {
+      var u = j.properties.forecastGridData;
+      if (String(u).indexOf('https://api.weather.gov/gridpoints/') !== 0) throw new Error('no grid');
+      grids[p.id] = u.split('gridpoints/')[1]; store.set(GRID_KEY, grids);
+      return u;
+    });
+  }
+  function inTurn(list, n, job) {
+    var i = 0, out = [];
+    function next() { if (i >= list.length) return Promise.resolve(); var k = i++; return job(list[k]).then(function (v) { out[k] = v; }, function () { out[k] = null; }).then(next); }
+    var w = []; for (var x = 0; x < n; x++) w.push(next());
+    return Promise.all(w).then(function () { return out; });
+  }
+  // The models only change every 6 hours, so check at most every 2, and use the saved copy if the service is busy.
+  function loadModels(list) {
+    var saved = store.get(MODEL_KEY), key = list.map(function (p) { return p.id; }).join();
+    var ok = saved && saved.key === key, age = ok ? Date.now() - saved.at : Infinity;
+    function unpack() { return saved.v.map(function (o) { return o.map(function (a) { var m = {}; a.forEach(function (x, i) { if (x != null) m[STORM_FROM + i * H] = x; }); return m; }); }); }
+    if (age < 2 * H) return Promise.resolve(unpack());
+    return askModels(list).then(function (v) {
+      var hours = (DAYS[4].cut - STORM_FROM) / H;
+      store.set(MODEL_KEY, { key: key, at: Date.now(), v: v.map(function (o) { return o.map(function (m) {
+        var a = []; for (var i = 0; i < hours; i++) { var x = m[STORM_FROM + i * H]; a.push(x == null ? null : Math.round(x * 1000) / 1000); } return a;
+      }); }) });
+      return v;
+    }).catch(function (e) { if (age < 18 * H) return unpack(); throw e; });
+  }
+  function askModels(list) {
+    var past = Math.min(7, Math.max(0, Math.ceil((Date.now() - STORM_FROM) / (24 * H)) + 1));
+    var p = new URLSearchParams({
+      latitude: list.map(function (t) { return t.lat.toFixed(3); }).join(','), longitude: list.map(function (t) { return t.lon.toFixed(3); }).join(','),
+      hourly: 'snowfall', past_days: String(past), forecast_days: '7', models: MODELS.map(function (m) { return m[0]; }).join(','),
+      precipitation_unit: 'inch', timezone: 'GMT'
+    });
+    return getJSON('https://api.open-meteo.com/v1/forecast?' + p.toString(), 25000).then(function (j) {
+      var a = Array.isArray(j) ? j : [j];
+      if (a.length !== list.length) throw new Error('bad response');
+      return a.map(function (o) {
+        var h = o.hourly, out = MODELS.map(function () { return {}; });
+        h.time.forEach(function (t, i) {
+          var start = Date.parse(t + ':00Z') - H;       // each value covers the hour before its stamp
+          MODELS.forEach(function (m, k) { var s = h['snowfall_' + m[0]]; if (s && s[i] != null) out[k][start] = s[i]; });
+        });
+        return out;
+      });
+    });
+  }
+  function totals(nws, mods) {
+    var r = { sum: {}, nws: {}, mod: {} };
+    DAYS.forEach(function (d) {
+      var s = 0, n = 0, all = (d.cut - STORM_FROM) / H, m = MODELS.map(function () { return [0, 0]; });
+      for (var h = STORM_FROM; h < d.cut; h += H) {
+        var vals = (mods || []).map(function (o) { return o[h]; });
+        vals.forEach(function (v, k) { if (v != null) { m[k][0] += v; m[k][1]++; } });
+        vals = vals.filter(function (v) { return v != null; });
+        if (nws && nws.hours[h] != null) { s += nws.hours[h]; n++; r.nws[d.id] = (r.nws[d.id] || 0) + 1; }
+        else if (vals.length) { s += vals.reduce(function (a, b) { return a + b; }, 0) / vals.length; n++; }
+      }
+      // Missing hours would make the total read low, so show nothing rather than a wrong number.
+      r.sum[d.id] = n >= all - 1 ? Math.round(s * 100) / 100 : null;
+      r.mod[d.id] = m.map(function (x) { return x[1] >= all - 1 ? Math.round(x[0] * 100) / 100 : null; });
+    });
+    return r;
+  }
+  function loadSnow() {
+    var list = allPlaces(); done = 0;
+    return Promise.all([
+      inTurn(list, 6, function (p) { return loadGrid(p).finally(function () { done++; if (!data) renderPick(); }); }),
+      loadModels(list).catch(function () { return null; })
+    ]).then(function (res) {
+      var rows = {}, newest = 0, got = 0;
+      list.forEach(function (p, i) {
+        var g = res[0][i], t = totals(g, res[1] && res[1][i]);
+        if (g) { t.gust = g.gust; t.hi = g.hi; t.chill = g.chill; if (g.at > newest) newest = g.at; got++; }
+        else if (row(p.id) && Date.now() - data.at < 6 * H) { rows[p.id] = data.rows[p.id]; return; }   // keep the last good one
+        rows[p.id] = t;
+      });
+      if (!got && !res[1]) throw new Error('nothing loaded');
+      if (data && data.nwsAt && newest && newest !== data.nwsAt) {
+        before = { at: data.at, sum: {} };
+        Object.keys(data.rows).forEach(function (id) { before.sum[id] = data.rows[id].sum; });
+        store.set(LAST_KEY, before);
+      }
+      data = { at: Date.now(), nwsAt: newest || (data && data.nwsAt), rows: rows, noModels: !res[1] };
+      store.set(DATA_KEY, data);
+      failed = false;
+    }).catch(function () { failed = true; });
+  }
+  // Snow depth people measured, for every town at once.
+  function ymd(ms) { return new Date(ms - 6 * H).toISOString().slice(0, 10); }
+  function loadGround() {
+    var from = Date.now() - 3 * 24 * H;
+    return getJSON('https://data.rcc-acis.org/MultiStnData?bbox=-95.4,43.7,-92.2,46.1&sdate=' + ymd(from) + '&edate=' + ymd(Date.now()) + '&elems=snwd&meta=name,ll', 20000).then(function (j) {
+      ground = [];
+      (j.data || []).forEach(function (s) {
+        var ll = s.meta && s.meta.ll, v = s.data || [];
+        if (!ll) return;
+        for (var i = v.length - 1; i >= 0; i--) {
+          var raw = String(Array.isArray(v[i]) ? v[i][0] : v[i]).trim(), x = raw === 'T' ? 0 : parseFloat(raw);
+          if (raw === 'M' || !isFinite(x) || x < 0) continue;
+          ground.push({ lat: ll[1], lon: ll[0], v: x, day: ymd(from + i * 24 * H) });
+          break;
+        }
+      });
+    }).catch(function () { /* shown as not available */ });
+  }
+  function miles(a, b) { var x = (b.lon - a.lon) * 69.17 * Math.cos((a.lat + b.lat) / 2 * Math.PI / 180), y = (b.lat - a.lat) * 69.05; return Math.sqrt(x * x + y * y); }
+  function measured(p) {
+    if (!ground) return null;
+    var near = ground.filter(function (g) { return miles(p, g) <= 15; });
+    if (!near.length) return null;
+    var last = near.map(function (g) { return g.day; }).sort().pop();
+    var v = near.filter(function (g) { return g.day === last; }).map(function (g) { return g.v; }).sort(function (a, b) { return a - b; });
+    return { v: v.length % 2 ? v[(v.length - 1) / 2] : (v[v.length / 2 - 1] + v[v.length / 2]) / 2, day: last, n: v.length };
+  }
+  function loadAlerts(p) {
+    var at = [HOME].concat(p && miles(HOME, p) > 1 ? [p] : []);
+    return Promise.all(at.map(function (x) { return getJSON('https://api.weather.gov/alerts/active?point=' + x.lat.toFixed(4) + ',' + x.lon.toFixed(4), 12000); })).then(function (rs) {
+      var seen = {}; alerts = [];
+      rs.forEach(function (j, i) {
+        (j.features || []).forEach(function (o) {
+          var q = o.properties;
+          if (seen[q.id]) { seen[q.id].where = 'Glencoe and ' + p.name; return; }
+          seen[q.id] = q; q.where = i ? p.name : 'Glencoe'; alerts.push(q);
+        });
+      });
+    }).catch(function () { alerts = null; }).then(renderAlerts);
+  }
+  function loadTalk() {
+    return getJSON('https://api.weather.gov/products/types/AFD/locations/MPX', 12000).then(function (j) {
+      return getJSON(j['@graph'][0]['@id'], 12000);
+    }).then(function (j) {
+      var m = String(j.productText).match(/\.KEY MESSAGES\.\.\.([\s\S]*?)&&/);
+      var items = m ? m[1].split(/\n\s*[-*]\s+/).map(function (s) { return s.replace(/\s+/g, ' ').trim(); }).filter(function (s) { return s.length > 15; }) : [];
+      talk = { at: Date.parse(j.issuanceTime), items: items };
+    }).catch(function () { /* section stays hidden */ });
+  }
+  function loadTrails() {
+    return getJSON('trails.json', 12000).then(function (j) {
+      trailsChecked = j.checked;
+      trails = j.trails.map(function (t) { t.id = 'trail-' + t.id; t.grid = null; t.trail = true; return t; });   // 'trail-' because some share a town's name
+    }).catch(function () { trails = trails || []; });
+  }
+  function refresh() {
+    if (loading) return;
+    loading = true; render();
+    var first = trails.length ? Promise.resolve() : loadTrails();
+    first.then(function () {
+      loadGround().then(render); loadTalk().then(renderTalk);
+      return loadSnow();
+    }).then(function () { loading = false; render(); loadAlerts(chosen()); });
+  }
+
+  /* ---------- choosing a spot ---------- */
+  function inReach() { return places.filter(function (p) { return p.min <= day().max && snow(p) != null; }); }
+  function enough() { return inReach().filter(function (p) { return snow(p) >= minSnow; }).sort(function (a, b) { return a.min - b.min || snow(b) - snow(a); }); }
+  function closest() { return enough().filter(function (p) { return !METRO[p.id]; })[0] || enough()[0]; }
+  function deepest() { return inReach().sort(function (a, b) { return snow(b) - snow(a) || a.min - b.min; }); }
+  function chosen() { return (pickId && byId(pickId)) || closest() || deepest()[0] || null; }
+  function choose(id, jump) {
+    pickId = id; saveHash(); render(); loadAlerts(chosen());
+    if (jump) scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  }
+  function saveHash() { try { history.replaceState(null, '', '#' + dayId + (pickId ? '-' + pickId : '')); } catch (e) { /* fine */ } }
+  function readHash() {
+    var m = location.hash.slice(1).match(/^(wed|thu|fri|sat|sun)(?:-([a-z-]+))?$/);
+    if (m) { dayId = m[1]; pickId = m[2] || null; return; }
+    var now = Date.now();   // default: Thursday until it's over, then the next day
+    dayId = (DAYS.filter(function (d) { return d.id !== 'wed' && now < d.ride[1]; })[0] || DAYS[4]).id;
+  }
+
+  /* ---------- drawing ---------- */
+  function stat(k, v) { return v == null ? null : el('div', {}, [el('dt', { text: k }), el('dd', { text: v })]); }
+  function renderDays() {
+    fill('days', DAYS.map(function (d) {
+      return el('button', { type: 'button', 'aria-pressed': d.id === dayId ? 'true' : 'false', onclick: function () { dayId = d.id; saveHash(); render(); } },
+        [el('b', { text: d.name }), el('span', { text: d.date })]);
+    }));
+  }
+  function renderPick() {
+    var p = data && chosen(), d = day();
+    if (!p) {
+      fill('pick', [el('p', { class: 'why', text: failed ? 'Couldn’t reach the weather services. Check your signal, then tap Refresh.' : 'Checking the forecast: ' + done + ' of ' + allPlaces().length + ' places…' })]);
+      return;
+    }
+    var r = row(p.id) || { sum: {} }, s = snow(p), best = closest(), deep = deepest()[0], g = measured(p);
+    var why = p.trail ? 'Trail system near ' + p.town : p === best ? 'Closest with ' + minSnow + ' inches or more' + (METRO[p.id] ? '' : ', outside the metro rules') : p === deep ? (best ? 'Most snow in reach' : 'No town in reach gets ' + minSnow + ' inches by then. The most is here:') : 'Your pick';
+    var was = before && before.sum[p.id] && before.sum[p.id][dayId], moved = was != null && s != null && Math.abs(was - s) >= 0.3;
+    fill('pick', [
+      el('p', { class: 'why', text: why }),
+      el('h2', { text: p.name }),
+      el('div', { class: 'big' }, s == null ? [el('span', { class: 'unit', text: 'Can’t total the snow right now' })] : [el('span', { class: 'num', text: amt(s) }), el('span', { class: 'unit', text: 'inches' })]),
+      el('p', { class: 'biglabel', text: 'New snow by ' + d.by }),
+      METRO[p.id] ? el('p', { class: 'moved', text: METRO[p.id] + ' County is under the metro rules: get permission or ask the sheriff before riding here.' }) : null,
+      moved ? el('p', { class: 'moved', text: (s > was ? 'Up' : 'Down') + ' from ' + amt(was) + ' when you looked ' + when(before.at) + '.' }) : null,
+      el('dl', { class: 'stats' }, [
+        stat('Drive from Glencoe', drive(p.min)),
+        stat('Wind gusts while riding', r.gust && r.gust[dayId] != null ? r.gust[dayId] + ' mph' : null),
+        stat('High, and coldest it feels', r.hi && r.hi[dayId] != null ? r.hi[dayId] + '°, ' + (r.chill[dayId] == null ? '–' : String(r.chill[dayId]).replace('-', '−') + '°') : null),
+        stat('Measured on the ground', g ? g.v + ' in (' + new Date(g.day + 'T18:00Z').toLocaleDateString('en-US', { weekday: 'short', timeZone: 'America/Chicago' }) + ')' : null)
+      ].filter(Boolean)),
+      el('div', { class: 'acts' }, [
+        el('button', { type: 'button', class: 'go', id: 'share', text: 'Text this plan', onclick: share }),
+        p.min ? el('a', { class: 'line', href: 'https://www.google.com/maps/dir/?api=1&origin=Glencoe%2C+MN&destination=' + encodeURIComponent(p.trail ? p.town : p.name + ', MN'), text: 'Directions' }) : null
+      ].filter(Boolean)),
+      d.id === 'wed' ? el('p', { class: 'meta', text: 'Wednesday is mid-storm, so this sticks to towns within 45 minutes.' }) : null,
+      trails.length ? el('button', { type: 'button', class: 'plain', text: trailLine(), onclick: function () { $('trails').scrollIntoView(); } }) : null,
+      el('p', { class: 'meta', role: 'status', text: loading ? 'Checking for updates…' : failed ? 'Couldn’t update. Showing the forecast from ' + when(data.at) + '.' :
+        (data.nwsAt ? 'NWS updated ' + when(data.nwsAt) + '. ' : '') + 'Checked ' + when(data.at) + '.' })
+    ]);
+  }
+  function trailLine() {
+    var open = trails.filter(function (t) { return t.status === 'open'; });
+    return (open.length ? 'Trails open: ' + open.map(function (t) { return t.name; }).join(', ') : 'Trails: none confirmed open') + ' (checked ' + dateWord(trailsChecked) + ')';
+  }
+  function share() {
+    var p = chosen(), d = day(), btn = $('share');
+    var url = location.origin + location.pathname + '#' + d.id + '-' + p.id;
+    var text = d.name + ' ' + d.date + ': ' + p.name + '. ' + amt(snow(p)) + ' in of new snow by ' + d.by + ', ' + drive(p.min) + (p.min ? ' from Glencoe' : '') + '.';
+    if (navigator.share) { navigator.share({ title: 'Storm ride tracker', text: text, url: url }).catch(function () { /* closed */ }); return; }
+    navigator.clipboard.writeText(text + ' ' + url).then(function () { btn.textContent = 'Copied. Paste it in a text'; }, function () { btn.textContent = 'Couldn’t copy'; });
+  }
+  function renderAlerts() {
+    fill('alerts', (alerts || []).map(function (q) {
+      return el('div', { class: 'alert' }, [
+        el('strong', { text: q.event + ' for ' + q.where }),
+        el('p', { text: when(Date.parse(q.onset || q.effective)) + ' to ' + when(Date.parse(q.ends || q.expires)) }),
+        el('details', {}, [el('summary', { text: 'What it says' })].concat(
+          (String(q.description || '') + '\n\n' + String(q.instruction || '')).split(/\n\s*\n/).filter(function (t) { return t.trim(); }).map(function (t) { return el('p', { text: t.replace(/\s+/g, ' ').trim() }); })))
+      ]);
+    }));
+  }
+  function item(p) {
+    var r = row(p.id) || {}, g = measured(p), bits = [p.min ? drive(p.min) : 'at home'];
+    if (METRO[p.id]) bits.push(METRO[p.id] + ' Co., metro rules');
+    if (r.gust && r.gust[dayId] != null) bits.push('gusts ' + r.gust[dayId] + ' mph');
+    if (g && Date.now() > cst(23, 18)) bits.push(g.v + ' in measured');
+    return el('li', {}, el('button', { type: 'button', 'aria-current': chosen() === p ? 'true' : null, onclick: function () { choose(p.id, true); } }, [
+      el('span', {}, [el('b', { text: p.name }), el('small', { text: bits.join(' · ') })]),
+      el('span', { class: 'amt' }, [amt(snow(p)), el('small', { text: 'in' })])
+    ]));
+  }
+  function renderDitch() {
+    if (!data) { fill('ditch', []); return; }
+    var ok = enough(), deep = deepest().filter(function (p) { return ok.slice(0, showAll ? 99 : 5).indexOf(p) < 0; }).slice(0, 3);
+    fill('ditch', [
+      el('h2', { text: 'Ditch riding' }),
+      el('div', { class: 'ctl' }, [el('span', { text: 'At least' }), el('span', { class: 'seg', role: 'group', 'aria-label': 'Least new snow' }, [4, 6, 8].map(function (n) {
+        return el('button', { type: 'button', 'aria-pressed': n === minSnow ? 'true' : 'false', text: n + ' in', onclick: function () { minSnow = n; store.set(MIN_KEY, n); pickId = null; showAll = false; saveHash(); render(); } });
+      }))]),
+      el('p', { class: 'sub', text: ok.length ? 'Closest first, new snow by ' + day().by + '. Tap a town for details.' : 'No town in reach gets ' + minSnow + ' inches by ' + day().by + '.' }),
+      el('ul', { class: 'list' }, ok.slice(0, showAll ? 99 : 5).map(item)),
+      ok.length > 5 ? el('button', { type: 'button', class: 'plain more', text: showAll ? 'Show fewer' : 'Show all ' + ok.length, onclick: function () { showAll = !showAll; renderDitch(); } }) : null,
+      deep.length ? el('p', { class: 'sub', style: 'margin:1rem 0 .4rem', text: 'Most snow in reach' }) : null,
+      deep.length ? el('ul', { class: 'list' }, deep.map(item)) : null
+    ]);
+  }
+  function shade(v) { return v < 2 ? 0 : v < 4 ? 1 : v < 6 ? 2 : v < 8 ? 3 : 4; }
+  function renderMap() {
+    var W = 380, k = 2.12, cx = 172, cy = 196, HGT = 370;
+    $('mapsub').textContent = 'Inches of new snow by ' + day().by + '. Rings are about 1 and 2 hours from Glencoe.';
+    var svg = el('svg', { class: 'map', viewBox: '0 0 ' + W + ' ' + HGT, role: 'group', 'aria-label': 'Map of new snow by town around Glencoe' }, [
+      el('circle', { class: 'ring', cx: cx, cy: cy, r: 41 * k }), el('circle', { class: 'ring', cx: cx, cy: cy, r: 82 * k })
+    ]);
+    var sel = chosen();
+    if (sel && !sel.trail) $('mapsub').textContent += ' Circled: ' + sel.name + '.';
+    [['Glencoe', 133, cy + 4], ['Twin Cities', 306, 160], ['St. Cloud', 148, 73], ['Mankato', 132, 288]].forEach(function (t) {
+      svg.append(el('text', { class: 'ringt', x: t[1], y: t[2], text: t[0] }));
+    });
+    places.slice().sort(function (a, b) { return (a === sel) - (b === sel); }).forEach(function (p) {
+      var v = snow(p); if (v == null) return;
+      var x = cx + (p.lon - HOME.lon) * 69.17 * Math.cos(45 * Math.PI / 180) * k, y = cy - (p.lat - HOME.lat) * 69.05 * k, c = shade(v);
+      svg.append(el('g', { class: 'dot' + (p.min > day().max ? ' far' : ''), tabindex: '0', role: 'button', 'aria-label': p.name + ', ' + amt(v) + ' inches', transform: 'translate(' + x.toFixed(1) + ',' + y.toFixed(1) + ')',
+        onclick: function () { choose(p.id, true); }, onkeydown: function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); choose(p.id, true); } } }, [
+        el('title', { text: p.name + ': ' + amt(v) + ' in, ' + drive(p.min) }),
+        el('circle', { r: 16, fill: 'transparent' }),
+        el('circle', { class: 'd s' + c, r: 11.5 }), el('text', { class: 't' + c, y: 4.3, text: v < 0.1 ? '0' : v.toFixed(1) }),
+        p === sel ? el('circle', { class: 'sel', r: 14 }) : null,
+      ]));
+    });
+    fill('map', [svg]);
+    fill('key', ['0–2', '2–4', '4–6', '6–8', '8+ in'].map(function (t, i) { return el('span', {}, [el('i', { style: 'background:var(--s' + i + ')' }), t]); }));
+    $('mapsec').hidden = !data;
+  }
+  function renderAgree() {
+    var p = data && chosen(), r = p && row(p.id);
+    if (!r || snow(p) == null) { fill('agree', []); return; }
+    var rows = [['Weather Service', snow(p), true]].concat(MODELS.map(function (m, i) { return [m[1], r.mod[dayId] && r.mod[dayId][i]]; }).filter(function (x) { return x[1] != null; }));
+    var top = Math.max.apply(null, rows.map(function (x) { return x[1]; }).concat([1])), others = rows.slice(1).map(function (x) { return x[1]; });
+    var lo = Math.min.apply(null, others), hi = Math.max.apply(null, others);
+    fill('agree', [
+      el('h2', { text: 'Do other forecasts agree?' }),
+      el('p', { class: 'sub', text: !others.length ? 'The other weather models aren’t available right now. Tap Refresh to try again.' :
+        p.name + ', by ' + day().by + '. ' + (hi - lo <= 2 ? 'They’re close: ' : hi - lo <= 4 ? 'They differ some: ' : 'They’re far apart, so expect changes: ') + amt(lo) + ' to ' + amt(hi) + ' in.' }),
+      others.length ? el('dl', { class: 'bars' }, rows.map(function (x) {
+        return el('div', { class: x[2] ? 'main' : null }, [el('dt', { text: x[0] }), el('dd', { class: 'b' }, el('i', { style: 'width:' + (x[1] / top * 100).toFixed(1) + '%' })), el('dd', { class: 'v', text: amt(x[1]) })]);
+      })) : null
+    ]);
+  }
+  var MARK = { open: ['Open', 'M2 7l3.5 3.5L12 3.5'], closed: ['Closed', 'M3 3l8 8M11 3l-8 8'], none: ['No report yet', 'M7 2.5v6M7 11.2v.3'] };
+  function dateWord(iso) { return new Date(iso + 'T18:00Z').toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'America/Chicago' }); }
+  function renderTrails() {
+    if (!trails.length) { fill('trails', []); return; }
+    fill('trails', [
+      el('h2', { text: 'Trails to watch' }),
+      el('p', { class: 'sub' }, ['Don’t count on these for this storm. Minnesota trails need frozen ground and about 12 inches of snow to open, and there was little frost in mid-December. None is confirmed to be twisty, so ask the club. Status last checked by hand ' + dateWord(trailsChecked) + '; the snow is live. ', el('a', { href: 'https://www.dnr.state.mn.us/snow_depth/index.html', text: 'DNR trail conditions' }), ' update Thursday or Friday.'])
+    ].concat(trails.map(function (t) {
+      var s = snow(t), m = MARK[t.status] || MARK.none;
+      return el('article', { class: 'trail' }, [
+        el('h3', { text: t.name }),
+        el('p', { class: 'where', text: t.town + ' · ' + drive(t.min) + (t.miles ? ' · ' + t.miles + ' miles' + (t.milesNote ? ' ' + t.milesNote : '') : '') }),
+        el('span', { class: 'tag' }, [el('svg', { width: 14, height: 14, viewBox: '0 0 14 14', 'aria-hidden': 'true' }, el('path', { d: m[1], fill: 'none', stroke: t.status === 'open' ? 'var(--flake)' : 'var(--blaze-ink)', 'stroke-width': 2.4, 'stroke-linecap': 'round' })), m[0] + (t.status !== 'none' && t.asOf ? ' as of ' + dateWord(t.asOf) : '')]),
+        el('p', { text: t.ride }),
+        s != null ? el('p', { text: amt(s) + ' in of new snow by ' + day().by + (t.needs ? '. Needs about ' + t.needs + ' to open.' : '.') }) : null,
+        t.say ? el('p', { class: 'where', text: t.say }) : null,
+        el('div', { class: 'links' }, t.links.map(function (l) { return el('a', { href: l[1], text: l[0] }); }))
+      ]);
+    })));
+  }
+  function renderTalk() {
+    if (!talk || !talk.items.length) { fill('talk', []); return; }
+    fill('talk', [
+      el('h2', { text: 'What NWS forecasters are saying' }),
+      el('p', { class: 'sub', text: 'Twin Cities office, ' + when(talk.at) + '.' }),
+      el('ul', { class: 'km' }, talk.items.map(function (t) { return el('li', { text: t }); })),
+      el('p', { class: 'sub', style: 'margin-top:.6rem' }, el('a', { href: 'https://forecast.weather.gov/product.php?site=MPX&issuedby=MPX&product=AFD', text: 'Read the full discussion' }))
+    ]);
+  }
+  function render() { renderDays(); renderPick(); renderAlerts(); renderDitch(); renderMap(); renderAgree(); renderTrails(); renderTalk(); }
+
+  $('refresh').addEventListener('click', refresh);
+  addEventListener('hashchange', function () { readHash(); render(); loadAlerts(chosen()); });
+  // NWS changes its forecast a few times a day and alerts at any time, so look again every 15 minutes while open.
+  setInterval(function () { if (!document.hidden) refresh(); }, 15 * 60000);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden && (!data || Date.now() - data.at > 10 * 60000)) refresh(); });
+  readHash();
+  refresh();
+})();
+</script>
+</body>
+</html>
