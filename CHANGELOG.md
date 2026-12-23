@@ -6,6 +6,11 @@ Every change to Snow Outlook is listed here, newest first. Version numbers follo
 
 Nothing yet.
 
+## [2.7.1] - 2026-12-23
+
+### Fixed
+- **Storm ride tracker:** once the storm is underway, if one of the forecast services didn't answer, the page stayed on "Checking the forecast" and wrongly said no town gets enough snow. Now it says it can't total the snow right now and to try again in a few minutes.
+
 ## [2.7.0] - 2026-12-21
 
 ### Added

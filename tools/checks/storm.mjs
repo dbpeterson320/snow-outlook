@@ -50,13 +50,13 @@ async function run(name, now, opt, expect) {
     if (u.hostname === 'data.rcc-acis.org') return r.fulfill({ json: { data: [{ meta: { ll: [-94.15, 44.77] }, data: [['1'], ['T'], ['M'], ['M']] }] } });
     return r.abort();
   });
-  await page.goto(`http://localhost:${server.address().port}/storm/#thu-${opt.town || 'glencoe'}`);
+  await page.goto(`http://localhost:${server.address().port}/storm/#thu${opt.town === null ? '' : '-' + (opt.town || 'glencoe')}`);
   await page.clock.runFor(100);
-  await page.waitForFunction(() => /Checked|Couldn’t/.test(document.querySelector('#pick').textContent), null, { timeout: 15000, polling: 50 });
-  const got = await page.evaluate(() => ({ big: document.querySelector('.big')?.innerText.replace(/\s+/g, ' ') || document.querySelector('#pick').innerText, wide: document.documentElement.scrollWidth > innerWidth }));
-  const ok = got.big === expect && !got.wide && !errors.length;
+  await page.waitForFunction(() => /Checked |Couldn’t|Can’t/.test(document.querySelector('#pick').textContent), null, { timeout: 15000, polling: 50 });
+  const got = await page.evaluate(() => ({ big: document.querySelector('.big')?.innerText.replace(/\s+/g, ' ') || document.querySelector('#pick').innerText, claims: /No town in reach/.test(document.body.innerText), wide: document.documentElement.scrollWidth > innerWidth }));
+  const ok = got.big === expect && !got.wide && !errors.length && !(opt.unknown && got.claims);
   if (!ok) bad++;
-  console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}: "${got.big}"${ok ? '' : ` (expected "${expect}")`}${got.wide ? ' wider than the screen' : ''}${errors.length ? ' ' + errors.join('; ') : ''}`);
+  console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}: "${got.big}"${ok ? '' : ` (expected "${expect}")`}${opt.unknown && got.claims ? ' says no town gets enough when it does not know' : ''}${got.wide ? ' wider than the screen' : ''}${errors.length ? ' ' + errors.join('; ') : ''}`);
   await ctx.close();
 }
 const hours = (THU - START) / H, noonWed = Date.UTC(2026, 11, 23, 18);
@@ -66,6 +66,7 @@ await run('before the storm, NWS covers it all', before, { nwsFrom: before }, in
 await run('before the storm, models down', before, { nwsFrom: before, models: false }, inches(hours * 0.2));
 await run('mid-storm, models fill the hours NWS has dropped', noonWed, { nwsFrom: noonWed }, inches(past * 0.15 + (hours - past) * 0.2));
 await run('mid-storm, models down: no total rather than a low one', noonWed, { nwsFrom: noonWed, models: false }, 'Can’t total the snow right now');
+await run('mid-storm, models down, no town picked: says so, claims nothing', noonWed, { nwsFrom: noonWed, models: false, town: null, unknown: true }, 'Can’t total the snow right now. One of the forecast services isn’t answering. Tap Refresh in a few minutes.');
 await run('NWS down: average of the models', before, { nws: false }, inches(hours * 0.15));
 await run('Le Sueur shows the town, not the county trails', before, { nwsFrom: before, town: 'le-sueur' }, inches(hours * 0.2));
 await run('Goodhue shows the town, not the county trails', before, { nwsFrom: before, town: 'goodhue' }, inches(hours * 0.2));

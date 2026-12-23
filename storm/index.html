@@ -481,7 +481,7 @@ summary{cursor:pointer;min-height:2.4rem;display:flex;align-items:center;font-si
   function renderPick() {
     var p = data && chosen(), d = day();
     if (!p) {
-      fill('pick', [el('p', { class: 'why', text: failed ? 'Couldn’t reach the weather services. Check your signal, then tap Refresh.' : 'Checking the forecast: ' + done + ' of ' + allPlaces().length + ' places…' })]);
+      fill('pick', [el('p', { class: 'why', text: failed ? 'Couldn’t reach the weather services. Check your signal, then tap Refresh.' : data ? 'Can’t total the snow right now. One of the forecast services isn’t answering. Tap Refresh in a few minutes.' : 'Checking the forecast: ' + done + ' of ' + allPlaces().length + ' places…' })]);
       return;
     }
     var r = row(p.id) || { sum: {} }, s = snow(p), best = closest(), deep = deepest()[0], g = measured(p);
@@ -549,7 +549,7 @@ summary{cursor:pointer;min-height:2.4rem;display:flex;align-items:center;font-si
       el('div', { class: 'ctl' }, [el('span', { text: 'At least' }), el('span', { class: 'seg', role: 'group', 'aria-label': 'Least new snow' }, [4, 6, 8].map(function (n) {
         return el('button', { type: 'button', 'aria-pressed': n === minSnow ? 'true' : 'false', text: n + ' in', onclick: function () { minSnow = n; store.set(MIN_KEY, n); pickId = null; showAll = false; saveHash(); render(); } });
       }))]),
-      el('p', { class: 'sub', text: ok.length ? 'Closest first, new snow by ' + day().by + '. Tap a town for details.' : 'No town in reach gets ' + minSnow + ' inches by ' + day().by + '.' }),
+      el('p', { class: 'sub', text: ok.length ? 'Closest first, new snow by ' + day().by + '. Tap a town for details.' : inReach().length ? 'No town in reach gets ' + minSnow + ' inches by ' + day().by + '.' : 'Can’t compare towns right now.' }),
       el('ul', { class: 'list' }, ok.slice(0, showAll ? 99 : 5).map(item)),
       ok.length > 5 ? el('button', { type: 'button', class: 'plain more', text: showAll ? 'Show fewer' : 'Show all ' + ok.length, onclick: function () { showAll = !showAll; renderDitch(); } }) : null,
       deep.length ? el('p', { class: 'sub', style: 'margin:1rem 0 .4rem', text: 'Most snow in reach' }) : null,
