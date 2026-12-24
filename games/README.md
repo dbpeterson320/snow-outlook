@@ -2,6 +2,8 @@
 
 Couch games for one TV and every phone. Open the page on the TV, point each phone's camera at the square, play. No accounts, no app, nothing saved online.
 
+Try it alone on one phone: `demo.html` (three pretend players join you).
+
 | Game | Players | What it is |
 | --- | --- | --- |
 | Big Whoops | 1 to 8 | Snowmobile race down a bumpy trail. Phones steer up and down and boost. |

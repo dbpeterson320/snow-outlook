@@ -18,7 +18,7 @@
     var i = el('input', { id: 'code', maxlength: 7, autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false', 'aria-label': 'Code on the TV', placeholder: 'Code' });
     function ok(e) { if (e) e.preventDefault(); var c = root.Net.clean(i.value); if (c.length === 5) { code = c; try { root.history.replaceState(null, '', '#' + c); } catch (x) {} askName(); } else { i.focus(); note.textContent = 'The code is five letters.'; } }
     var note = el('p', { 'class': 'note', role: 'status', text: msg || '' });
-    show('join', [el('h1', { text: 'Davenport' }), el('p', { text: 'Couch games for one TV and every phone.' }), el('form', { on: { submit: ok } }, [el('label', { 'for': 'code', text: 'Type the five letters on the TV' }), i, el('button', { type: 'submit', 'class': 'go', text: 'Next' })]), note, el('a', { href: '?tv', text: 'Use this screen as the TV' })]);
+    show('join', [el('h1', { text: 'Davenport' }), el('p', { text: 'Couch games for one TV and every phone.' }), el('form', { on: { submit: ok } }, [el('label', { 'for': 'code', text: 'Type the five letters on the TV' }), i, el('button', { type: 'submit', 'class': 'go', text: 'Next' })]), note, el('a', { href: 'demo.html', text: 'Try it alone on this phone' }), el('a', { href: '?tv', text: 'Use this screen as the TV' })]);
   }
   function askName(msg) {
     var kind = A.KINDS[store('kind')] ? store('kind') : A.ORDER[Math.floor(Math.random() * 8)], i = el('input', { id: 'name', maxlength: 12, autocomplete: 'off', spellcheck: 'false' }), grid; i.value = store('name');
@@ -113,7 +113,7 @@
     code = root.Net.clean(root.location.hash); doc.addEventListener('contextmenu', function (e) { if (box.className.indexOf('join') < 0) e.preventDefault(); });
     doc.addEventListener('visibilitychange', function () { if (doc.hidden) { if (cur && cur.letGo) cur.letGo(); } else awake(); });
     root.addEventListener('hashchange', function () { var c = root.Net.clean(root.location.hash); if (c.length === 5 && c !== code) { code = c; if (net) { var n = net; net = null; n.stop(); } askName(); } });
-    if (code.length !== 5) return askCode(); if (store('joined-' + code) && store('name')) { me = { name: store('name'), kind: store('kind') }; connect(); } else askName();
+    if (code.length !== 5) return askCode(); if (!root.Net.demo() && store('joined-' + code) && store('name')) { me = { name: store('name'), kind: store('kind') }; connect(); } else askName();
   }
   root.Phone = { begin: begin };
 })(window);

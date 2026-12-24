@@ -77,6 +77,11 @@
     ws.onclose = function () { end(opened ? 'lost' : 'network'); };
     return { send: function (d) { if (ws.readyState === 1) ws.send(JSON.stringify(d)); }, stop: function () { stopped = true; end(); } };
   }
+  // ---- the one-phone demo: both screens sit in one page (demo.html), so messages just hop across it ----
+  function hop(m) { return JSON.parse(JSON.stringify(m)); }
+  function tvDemo(code, on) { var hub = root.parent.DEMO; hub.tv = on; root.setTimeout(function () { on.ready('DEMOS'); hub.ready(); }, 0); return { send: function (id, d) { var p = hub.phones[id]; if (p) root.setTimeout(function () { p.msg(hop(d)); }, 0); }, kick: function (id) { var p = hub.phones[id]; delete hub.phones[id]; on.leave(id); if (p) p.close('lost'); } }; }
+  function phoneDemo(code, on) { var hub = root.parent.DEMO, id = 'you' + (++hub.n); hub.phones[id] = on; root.setTimeout(function () { if (hub.tv) { hub.tv.join(id); on.open(); } else on.close('network'); }, 60); return { send: function (d) { d = hop(d); root.setTimeout(function () { if (hub.phones[id]) hub.tv.msg(id, d); }, 0); }, stop: function () { if (hub.phones[id]) { delete hub.phones[id]; hub.tv.leave(id); } } }; }
+  function demo() { try { return /demo/.test(root.location.search) && !!root.parent.DEMO; } catch (e) { return false; } }
   function relay() { return root.DAVENPORT && root.DAVENPORT.link === 'relay'; }
-  root.Net = { newCode: newCode, clean: clean, tv: function (c, on, keep) { return (relay() ? tvRelay : tvPeer)(c, on, keep); }, phone: function (c, on) { return (relay() ? phoneRelay : phonePeer)(c, on); } };
+  root.Net = { demo: demo, newCode: newCode, clean: clean, tv: function (c, on, keep) { return (demo() ? tvDemo : relay() ? tvRelay : tvPeer)(c, on, keep); }, phone: function (c, on) { return (demo() ? phoneDemo : relay() ? phoneRelay : phonePeer)(c, on); } };
 })(window);

@@ -3,7 +3,7 @@
   var q = location.search, n = navigator, ua = n.userAgent || '';
   var tvName = /SMART-?TV|Tizen|Web0S|webOS|BRAVIA|AFT[A-Z]|GoogleTV|Android TV|CrKey|HbbTV|Roku/i.test(ua);
   var small = Math.min(screen.width, screen.height) < 820 && (n.maxTouchPoints || 0) > 0;
-  var phone = location.hash.length > 1 || /phone/.test(q) || (!/tv/.test(q) && small && !tvName);
+  var phone = !/tv/.test(q) && (location.hash.length > 1 || /phone/.test(q) || (!/tv/.test(q) && small && !tvName));
   if (!phone) document.body.className = 'tv';
   var go = function () { (phone ? Phone : Tv).begin(); };
   // Canvas text needs its fonts first, but never wait long for them.

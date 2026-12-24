@@ -98,12 +98,13 @@
   function code3(g, x, y, s) { A.box(g, x - 24, y - 24, s + 48, s + 48, 16, '#8f4f2a'); A.box(g, x, y, s, s, 6, '#fffdf6'); if (!qr) return; var n = qr.getModuleCount(), c = (s - 36) / n; g.fillStyle = A.INK; for (var i = 0; i < n; i++) for (var j = 0; j < n; j++) if (qr.isDark(i, j)) g.fillRect(x + 18 + j * c, y + 18 + i * c, c + 0.6, c + 0.6); }
   function drawLobby(g) {
     room(g); A.text(g, 'Davenport', 110, 240, 210, { f: 'S', c: '#ffcf2e' }); 
-    if (code) {
+    if (root.Net.demo()) { A.text(g, 'This half is the TV.', 116, 340, 58, {}); A.text(g, 'The half below is your phone.', 116, 420, 58, { f: 'M' }); }
+    else if (code) {
       A.text(g, 'Point your phone camera at the square,', 116, 330, 44, { f: 'M' }); A.text(g, 'or go to', 116, 392, 44, { f: 'M' }); var w = A.text(g, url.replace(/^https?:\/\//, ''), 312, 392, 44, { max: 850, c: '#ffcf2e' }); A.text(g, 'and type', 116, 454, 44, { f: 'M' }); A.text(g, code.split('').join(' '), 330, 464, 74, { c: '#fff6df' });
       code3(g, 1400, 88, 390);
     } else A.wrap(g, trouble || 'Getting the couch ready...', 116, 340, 46, 1100, { f: 'M' });
-    seats(g, 640); if (!players.length && code) A.text(g, 'Nobody on the couch yet', 960, 790, 58, { f: 'S', a: 'center' });
-    if (!root.Sound.awake()) A.text(g, 'For sound, press OK on the TV remote or click once.', 116, 530, 30, { f: 'M', c: '#9fd0d3' });
+    seats(g, 640); if (!players.length && code && !root.Net.demo()) A.text(g, 'Nobody on the couch yet', 960, 790, 58, { f: 'S', a: 'center' });
+    if (!root.Sound.awake() && !root.Net.demo()) A.text(g, 'For sound, press OK on the TV remote or click once.', 116, 530, 30, { f: 'M', c: '#9fd0d3' });
   }
   function drawHow(g) {
     g.fillStyle = game.tint; g.fillRect(0, 0, W, H); g.fillStyle = 'rgba(255,255,255,.05)'; for (var i = 0; i < 9; i++) A.oval(g, 420, 640, 700 - i * 80, 560 - i * 64, 'rgba(255,255,255,.022)');
@@ -133,9 +134,9 @@
   function begin() {
     fit(); root.addEventListener('resize', fit); starsOf = store('stars') || {}; url = root.location.origin + root.location.pathname.replace(/index\.html$/, '');
     if (typeof root.Peer !== 'function' && root.DAVENPORT.link === 'peer') trouble = 'Part of the page did not load. Refresh it once.';
-    var old = store('code');
+    var old = root.Net.demo() ? null : store('code');
     if (!trouble) net = root.Net.tv(old || root.Net.newCode(), {
-      ready: function (c) { code = c; trouble = ''; store('code', c); qr = root.qrcode(0, 'M'); qr.addData(url + '#' + c); qr.make(); },
+      ready: function (c) { code = c; trouble = ''; if (!root.Net.demo()) store('code', c); qr = root.qrcode(0, 'M'); qr.addData(url + '#' + c); qr.make(); },
       join: function () {}, msg: hear, leave: left,
       fail: function (w) { if (!code) trouble = w === 'browser' ? "This TV's browser can't run the games. Open this page on a computer plugged into the TV instead." : "Can't get online yet. Check the TV's Wi-Fi. Still trying..."; }
     }, !!old);
@@ -143,7 +144,7 @@
     awake(); doc.addEventListener('visibilitychange', function () { if (!doc.hidden) awake(); });
     root.requestAnimationFrame(frame);
   }
-  function full() { var el = doc.documentElement, f = el.requestFullscreen || el.webkitRequestFullscreen; if (f && !doc.fullscreenElement && !doc.webkitFullscreenElement) try { var q = f.call(el); if (q && q.catch) q.catch(function () {}); } catch (e) {} }
+  function full() { if (root.Net.demo()) return; var el = doc.documentElement, f = el.requestFullscreen || el.webkitRequestFullscreen; if (f && !doc.fullscreenElement && !doc.webkitFullscreenElement) try { var q = f.call(el); if (q && q.catch) q.catch(function () {}); } catch (e) {} }
   function awake() { try { if (root.navigator.wakeLock) root.navigator.wakeLock.request('screen').catch(function () {}); } catch (e) {} }
   root.SAMPLE_MONSTER = [[{ c: '#2f7bff', w: 26, p: [180, 430, 120, 300, 180, 140, 300, 100, 420, 140, 480, 300, 420, 430] }, { c: '#10242b', w: 46, p: [230, 260] }, { c: '#10242b', w: 46, p: [370, 250] }, { c: '#ef3b3b', w: 22, p: [220, 350, 300, 390, 390, 340] }, { c: '#2f7bff', w: 18, p: [230, 120, 200, 30] }, { c: '#2f7bff', w: 18, p: [370, 120, 420, 30] }], [{ c: '#ff8a1f', w: 30, p: [240, 10, 170, 200, 200, 380, 240, 470] }, { c: '#ff8a1f', w: 30, p: [360, 10, 440, 200, 400, 380, 360, 470] }, { c: '#ff8a1f', w: 26, p: [190, 130, 80, 60] }, { c: '#ff8a1f', w: 26, p: [420, 130, 540, 230] }, { c: '#10242b', w: 26, p: [300, 150] }, { c: '#10242b', w: 26, p: [300, 260] }], [{ c: '#35a853', w: 34, p: [240, 10, 220, 200, 230, 380, 130, 400] }, { c: '#35a853', w: 34, p: [360, 10, 380, 200, 370, 380, 480, 400] }]];
   root.Tv = { begin: begin, step: step, draw: draw, size: function (w, h) { cv.width = w; cv.height = h; }, get: function () { return { state: state, players: players, scene: scene, game: game, rows: rows, code: code, trouble: trouble }; } };
