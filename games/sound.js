@@ -1,7 +1,7 @@
 // Small sounds made on the spot, so there are no audio files. The TV needs one press of anything before a browser allows sound.
 (function (root) {
   var ac = null, out = null, on = true;
-  function wake() { try { if (!ac) { var C = root.AudioContext || root.webkitAudioContext; if (!C) return; ac = new C(); out = ac.createGain(); out.gain.value = 0.5; out.connect(ac.destination); } if (ac.state === 'suspended') ac.resume(); } catch (e) {} }
+  function wake() { try { if (!ac) { var H = root; try { if (root.parent.DEMO) H = root.parent; } catch (x) {} var C = H.AudioContext || H.webkitAudioContext; if (!C) return; ac = new C(); out = ac.createGain(); out.gain.value = 0.5; out.connect(ac.destination); } if (ac.state === 'suspended') ac.resume(); } catch (e) {} }
   ['keydown', 'pointerdown', 'click'].forEach(function (e) { root.addEventListener(e, wake); });
   function ready() { return on && ac && ac.state === 'running'; }
   function tone(f, t, d, type, v, to) {

@@ -1,5 +1,7 @@
 // The one-phone demo: the TV on top, your phone underneath, and three pretend players on the couch.
 (function (root) {
+  // demo.html#wifi: no pretend players. Both halves use the real connection, to check that it works. Type the TV's code below.
+  if (root.location.hash === '#wifi') { ['index.html?tv', 'index.html?phone'].forEach(function (src, i) { var f = root.document.createElement('iframe'); f.id = i ? 'hand' : 'screen'; f.title = i ? 'Your phone' : 'The TV'; f.src = src; root.document.body.appendChild(f); }); return; }
   var BOTS = [{ name: 'Moe', kind: 'walleye' }, { name: 'Pip', kind: 'owl' }, { name: 'Gus', kind: 'beaver' }], hub = root.DEMO = { phones: {}, n: 0, tv: null, ready: function () { root.setInterval(think, 90); } };
   var doc = root.document, tv = null, mem = {}, t0 = Date.now();
   function frame(id, src, title) { var f = doc.createElement('iframe'); f.id = id; f.src = src; f.title = title; doc.body.appendChild(f); return f; }
@@ -31,5 +33,5 @@
     });
   }
   var f = frame('screen', 'index.html?tv&demo', 'The TV'); f.addEventListener('load', function () { tv = f.contentWindow; });
-  frame('hand', 'index.html?phone&demo#DEMOS', 'Your phone');
+  var h = frame('hand', 'index.html?phone&demo#DEMOS', 'Your phone'); h.addEventListener('load', function () { h.contentWindow.addEventListener('pointerup', function () { if (tv && tv.Sound) tv.Sound.wake(); }); });
 })(window);
