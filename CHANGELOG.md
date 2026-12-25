@@ -6,6 +6,11 @@ Every change to Snow Outlook is listed here, newest first. Version numbers follo
 
 Nothing yet.
 
+## [2.7.1] - 2026-12-23
+
+### Fixed
+- **Storm ride tracker:** once the storm is underway, if one of the forecast services didn't answer, the page stayed on "Checking the forecast" and wrongly said no town gets enough snow. Now it says it can't total the snow right now and to try again in a few minutes.
+
 ## [2.7.0] - 2026-12-21
 
 ### Added
@@ -109,6 +114,7 @@ Nothing yet.
 - Wind chill, gusts and active National Weather Service alerts (US).
 - Installs to a phone's home screen and reopens without signal, showing the last forecast it loaded.
 
+[2.7.1]: https://github.com/dbpeterson320/snow-outlook/pull/15
 [2.7.0]: https://github.com/dbpeterson320/snow-outlook/pull/14
 [2.6.0]: https://github.com/dbpeterson320/snow-outlook/pull/12
 [2.5.1]: https://github.com/dbpeterson320/snow-outlook/pull/13
