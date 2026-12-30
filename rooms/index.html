@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
+<title>Room scanner</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#17171a);--ink:light-dark(#17171a,#f4f3ef);--soft:light-dark(#5c5a55,#b5b2aa);--line:light-dark(#d9d6cd,#3a3a40);--card:light-dark(#f4f2ec,#222227);--tape:#ffc91f;--red:light-dark(#c62f16,#ff7a5e)}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 system-ui,Roboto,sans-serif}
+header{background:var(--tape);color:#17171a;padding:28px 20px 34px;background-image:repeating-linear-gradient(90deg,#17171a 0 2px,transparent 2px 12px);background-size:100% 10px;background-repeat:no-repeat;background-position:bottom}
+h1{font-size:34px;line-height:1.05;margin:0 0 8px}header p{margin:0;max-width:34em}
+main{padding:20px;max-width:720px;margin:auto}h2{font-size:22px;line-height:1.2;margin:32px 0 8px}
+button{font:inherit;font-weight:600;min-height:48px;border-radius:10px;border:2px solid var(--ink);background:transparent;color:inherit;padding:8px 18px;cursor:pointer}
+button.go{background:#17171a;color:#fff;border-color:#17171a}:root .go:disabled{opacity:.45}
+@media(prefers-color-scheme:dark){main button.go{background:var(--tape);color:#17171a;border-color:var(--tape)}}
+button:focus-visible,input:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+ol{padding-left:22px}li{margin:6px 0}.note{color:var(--soft);font-size:15px}.bad{color:var(--red);font-weight:600}
+.room{border-top:2px solid var(--line);padding:16px 0}.room svg{width:100%;max-height:300px;background:var(--card);border-radius:10px;display:block}
+.wall{display:grid;grid-template-columns:28px 1fr 72px 72px;gap:8px;align-items:center;padding:5px 0}.wall b{font-size:18px}
+.u{position:relative}.u input{padding-right:26px}.u i{position:absolute;right:8px;top:12px;font-style:normal;color:var(--soft);font-size:14px}
+input,textarea{font:inherit;font-size:16px;width:100%;min-height:44px;border:1.5px solid var(--line);border-radius:8px;background:var(--bg);color:inherit;padding:6px 10px}
+.row{display:flex;flex-wrap:wrap;gap:10px;margin:12px 0}
+#ov{position:fixed;inset:0;color:#fff;font:600 17px/1.35 system-ui,Roboto,sans-serif;pointer-events:none;overflow:hidden}
+#ov button{pointer-events:auto;border-color:#fff;background:#17171acc;color:#fff}#ov button.go{background:var(--tape);color:#17171a;border-color:var(--tape);flex:1;min-height:64px;font-size:20px}
+#top{position:absolute;left:12px;right:12px;top:calc(12px + env(safe-area-inset-top,0px));background:#17171ad9;border-radius:12px;padding:12px 14px}
+#big{font-size:34px;line-height:1.1;display:block}#warn{color:#ffb3a3;display:block}
+#bot{position:absolute;left:12px;right:12px;bottom:calc(16px + env(safe-area-inset-bottom,0px));display:grid;gap:10px}#bot .row{margin:0}
+#tags span{position:absolute;left:0;top:0;background:#17171ad9;border-radius:6px;padding:2px 8px;font-size:15px;white-space:nowrap}
+</style></head><body>
+<div id="page">
+<header><h1>Room scanner</h1><p>Point your phone at each corner of a room and tap. You get the walls with their lengths, the doors, the windows and the ceiling height.</p></header>
+<main>
+<p id="can" role="status">Checking this phone…</p>
+<div class="row"><button class="go" id="start" disabled>Start scanning</button></div>
+<h2>How a room goes</h2>
+<ol><li>Turn the lights on and move the phone slowly over the floor until the ring lies flat on it.</li><li>Go around the room in order, clockwise or not. Stand within about 6 feet of each corner and mark where the two walls meet the floor.</li><li>Mark the first corner again to close the room. The scanner tells you how far off it landed.</li><li>Mark the ceiling line once, then the doors, closets and windows.</li><li>Walk through the doorway and do the next room without stopping. Rooms scanned in one go keep their places.</li></ol>
+<p class="note">A phone can be off by a couple of inches at each corner. That's fine for the layout. Use a tape measure before you order a door, trim or a window. Type a tape length below and the room scales to it.</p>
+<h2>Your scans</h2>
+<p id="none" class="note">Nothing scanned yet.</p>
+<div id="rooms"></div>
+<div class="row" id="out" hidden><button class="go" id="copy">Copy for the plan page</button><button id="wipe">Delete all scans</button></div>
+<p id="msg" role="status" class="note"></p>
+<textarea id="raw" rows="4" readonly hidden aria-label="Scan text"></textarea>
+<p class="note">Scans stay in this browser on this phone. This page sends nothing anywhere and saves no pictures.</p>
+</main></div>
+<div id="ov" hidden><div id="tags"></div><div id="top"><span id="hint"></span><span id="big"></span><span id="warn"></span></div>
+<div id="bot"><div class="row" id="chips"></div><div class="row"><button id="undo">Undo</button><button class="go" id="mark">Mark</button><button id="next">Next</button></div></div></div>
+<script src="geo.js"></script><script src="scan.js"></script>
+</body></html>
